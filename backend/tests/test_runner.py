@@ -36,11 +36,11 @@ def test_the_runner_executes_submissions_one_at_a_time_in_order():
 
         return task
 
-    runner = JobRunner({"provision_group": make_task("a"), "rerun_puppet": make_task("b")})
+    runner = JobRunner({"provision_group": make_task("a"), "rerun_ansible": make_task("b")})
     runner.start()
     try:
         runner.submit("provision_group", "g1")
-        runner.submit("rerun_puppet", "g2")
+        runner.submit("rerun_ansible", "g2")
         assert wait_for(lambda: len(done) == 2)
     finally:
         runner.stop()
@@ -55,11 +55,11 @@ def test_a_failing_task_does_not_stop_later_jobs():
     def boom(group_id):
         raise RuntimeError("terraform vanished")
 
-    runner = JobRunner({"provision_group": boom, "rerun_puppet": done.append})
+    runner = JobRunner({"provision_group": boom, "rerun_ansible": done.append})
     runner.start()
     try:
         runner.submit("provision_group", "g1")
-        runner.submit("rerun_puppet", "g2")
+        runner.submit("rerun_ansible", "g2")
         assert wait_for(lambda: done == ["g2"])
     finally:
         runner.stop()

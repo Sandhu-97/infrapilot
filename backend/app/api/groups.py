@@ -158,7 +158,7 @@ def rerun_group(
     session.add(job)
     session.commit()
 
-    request.app.state.enqueue("rerun_puppet", group_id)
+    request.app.state.enqueue("rerun_ansible", group_id)
 
     return {"job_id": job.id}
 

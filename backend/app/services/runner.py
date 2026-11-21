@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 
 TASK_JOB_TYPES = {
     "provision_group": "provision",
-    "rerun_puppet": "rerun",
+    "rerun_ansible": "rerun",
     "destroy_group": "destroy",
 }
 

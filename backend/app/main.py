@@ -48,7 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "provision_group": lambda group_id: provision_group(
                 session_factory, settings, group_id, ansible=ansible
             ),
-            "rerun_puppet": lambda group_id: rerun_group(
+            "rerun_ansible": lambda group_id: rerun_group(
                 session_factory, settings, group_id, ansible=ansible
             ),
             "destroy_group": lambda group_id: destroy_group(session_factory, settings, group_id),

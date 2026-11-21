@@ -1,7 +1,8 @@
 .git
+.commandcode
 .scratch
 frontend/node_modules
-frontend/.next
+frontend/dist
 backend/.venv
 **/__pycache__
 **/*.pyc

@@ -106,7 +106,7 @@ def test_rerun_is_queued_once_the_group_is_idle(app, client):
 
     assert response.status_code == 202
     assert response.json()["job_id"]
-    assert [task for task, _ in app.state.enqueued] == ["provision_group", "rerun_puppet"]
+    assert [task for task, _ in app.state.enqueued] == ["provision_group", "rerun_ansible"]
 
 
 def test_unknown_group_is_404(client):
