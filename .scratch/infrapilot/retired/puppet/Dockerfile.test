@@ -1,0 +1,7 @@
+FROM ruby:3.2-alpine
+
+RUN apk add --no-cache build-base shadow
+
+RUN gem install --no-document puppet rspec-puppet
+
+WORKDIR /workspace

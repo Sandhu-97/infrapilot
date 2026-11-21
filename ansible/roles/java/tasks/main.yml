@@ -1,0 +1,6 @@
+---
+- name: Install the requested JDK
+  ansible.builtin.apt:
+    name: "openjdk-{{ java_version }}-jdk"
+    state: present
+    update_cache: true

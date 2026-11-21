@@ -1,0 +1,12 @@
+.git
+.scratch
+frontend/node_modules
+frontend/.next
+backend/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.terraform
+**/*.tfstate
+**/*.tfstate.backup
+*.db

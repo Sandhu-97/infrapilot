@@ -1,0 +1,22 @@
+# Python
+backend/.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+
+# Node
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Local env and secrets
+.env
+.env.local
+*.tfstate
+*.tfstate.backup
+.terraform/
+crash.log
+
+# Tool state
+.commandcode/

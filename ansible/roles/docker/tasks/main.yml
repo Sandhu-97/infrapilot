@@ -1,0 +1,18 @@
+---
+- name: Install Docker
+  ansible.builtin.apt:
+    name: docker.io
+    state: "{{ 'latest' if docker_channel == 'test' else 'present' }}"
+    update_cache: true
+
+- name: Make sure the docker service is running
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Add the default user to the docker group
+  ansible.builtin.user:
+    name: "{{ docker_default_user }}"
+    groups: docker
+    append: true
