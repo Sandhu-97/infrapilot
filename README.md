@@ -8,11 +8,11 @@ one `ansible-playbook` per instance and keeps each instance's exit code and outp
 
 ## What it does
 
-- **Terraform**: plans to a saved file, logs the plan, applies only that saved plan.
+- **Terraform**: applies with `-auto-approve`; the plan it is about to execute appears in the job log.
 - **Ansible**: four roles (`nginx`, `python`, `java`, `docker`); parameters are validated per
   profile against JSON Schema and passed as extra vars.
 - **Per-instance results**: exit code and output for every run, plus a re-run action.
-- **Destroy**: typed group-name confirmation, then a destroy plan and apply.
+- **Destroy**: typed group-name confirmation, then `terraform apply -destroy`.
 - **Refresh**: re-reads instance state and public IPs from EC2 without creating a job.
 
 ## What it does not do
@@ -32,8 +32,8 @@ one `ansible-playbook` per instance and keeps each instance's exit code and outp
 
 ## Setup
 
-1. Follow [docs/aws-setup.md](docs/aws-setup.md): it creates the S3 state bucket, the IAM identity
-   and the key pair, and lists every value to copy.
+1. Follow [docs/aws-setup.md](docs/aws-setup.md): it creates the IAM identity and the key pair, and
+   lists every value to copy.
 2. `cp .env.example .env` and fill in those values.
 3. `docker compose up --build`, then open http://localhost:3000.
 
@@ -62,7 +62,7 @@ sh terraform/test.sh                              # init, validate, plan tests, 
 backend/      FastAPI api, in-process job runner, Terraform and Ansible runners, pipelines
 frontend/     Vite + React dashboard, built to static files and served by nginx
 ansible/      playbook and the four profile roles
-terraform/    root (partial S3 backend) and the group module
+terraform/    root (local backend) and the group module
 docs/         runbook, architecture, decisions
 ```
 

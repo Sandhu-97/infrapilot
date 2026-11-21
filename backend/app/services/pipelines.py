@@ -24,6 +24,13 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _state_path(settings: Settings, group_id: str) -> Path:
+    """Terraform state lives on the data volume, one file per group."""
+    path = Path(settings.state_dir) / "groups" / group_id / "terraform.tfstate"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def _job(session: Session, group_id: str, job_type: str) -> Job:
     job = session.scalar(
         select(Job)
@@ -111,31 +118,23 @@ def provision_group(
         session.commit()
         log_line(session, job.id, f"provisioning group {group.name}")
 
-        plan_file = root_dir / "infrapilot.tfplan"
         variables = _variables(group, settings)
-        state_key = f"groups/{group_id}/terraform.tfstate"
+        state_path = _state_path(settings, group_id)
 
         try:
             _step(
                 session,
                 job,
                 "terraform init",
-                lambda: terraform.init(
-                    bucket=settings.state_bucket,
-                    region=settings.aws_region,
-                    key=state_key,
-                ),
+                lambda: terraform.init(state_path=str(state_path)),
             )
 
-            plan_result = terraform.plan(plan_file=plan_file, variables=variables)
-            _log_output(session, job, plan_result.stdout)
-            _log_output(session, job, plan_result.stderr)
-            if plan_result.returncode != 0:
-                log_line(session, job.id, "terraform plan: failed")
-                raise _StepFailed("failed")
-            log_line(session, job.id, "terraform plan: succeeded")
-
-            _step(session, job, "terraform apply", lambda: terraform.apply(plan_file))
+            _step(
+                session,
+                job,
+                "terraform apply",
+                lambda: terraform.apply(variables=variables),
+            )
 
             instances = session.scalars(
                 select(Instance).where(Instance.group_id == group_id).order_by(Instance.ordinal)
@@ -231,7 +230,6 @@ def destroy_group(
         session.commit()
         log_line(session, job.id, f"destroying group {group.name}")
 
-        plan_file = root_dir / "destroy.tfplan"
         variables = _variables(group, settings)
 
         try:
@@ -240,21 +238,16 @@ def destroy_group(
                 job,
                 "terraform init",
                 lambda: terraform.init(
-                    bucket=settings.state_bucket,
-                    region=settings.aws_region,
-                    key=f"groups/{group_id}/terraform.tfstate",
+                    state_path=str(_state_path(settings, group_id))
                 ),
             )
 
-            result = terraform.destroy_plan(plan_file=plan_file, variables=variables)
-            _log_output(session, job, result.stdout)
-            _log_output(session, job, result.stderr)
-            if result.returncode != 0:
-                log_line(session, job.id, "terraform destroy plan: failed")
-                raise _StepFailed("active")
-            log_line(session, job.id, "terraform destroy plan: succeeded")
-
-            _step(session, job, "terraform apply", lambda: terraform.apply(plan_file))
+            _step(
+                session,
+                job,
+                "terraform apply",
+                lambda: terraform.destroy(variables=variables),
+            )
         except _StepFailed:
             log_line(session, job.id, "destroy failed; the group can be destroyed again")
             _fail(session, job, group, "active")

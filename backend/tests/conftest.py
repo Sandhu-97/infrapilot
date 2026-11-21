@@ -3,7 +3,6 @@ import os
 os.environ["AWS_REGION"] = "eu-central-1"
 os.environ["VPC_ID"] = "vpc-0test"
 os.environ["SUBNET_ID"] = "subnet-0test"
-os.environ["STATE_BUCKET"] = "infrapilot-state-test"
 os.environ["KEY_PAIR_NAME"] = "infrapilot-lab"
 os.environ["SSH_PRIVATE_KEY"] = "/root/.ssh/lab.pem"
 os.environ["DATABASE_URL"] = "sqlite+pysqlite:///./test-infrapilot.db"

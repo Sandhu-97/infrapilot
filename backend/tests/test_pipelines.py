@@ -29,24 +29,21 @@ class FakeTerraform:
         self.calls.append(list(args))
         if self.fail_on == command:
             return completed(1, "", f"{command} exploded")
-        if command == "plan":
-            return completed(0, self.plan_text())
         if command == "output":
             return completed(0, json.dumps(self.outputs))
+        if command == "apply":
+            return completed(0, self.plan_text())
         return completed(0, "")
 
-    def init(self, *, bucket, region, key):
-        return self._do("init", ["init", f"bucket={bucket}", f"region={region}", f"key={key}"])
+    def init(self, *, state_path):
+        return self._do("init", ["init", f"path={state_path}"])
 
-    def plan(self, *, plan_file, variables):
-        return self._do("plan", ["plan", "-var-file", "vars.tfvars.json", "-out", str(plan_file)])
+    def apply(self, *, variables):
+        return self._do("apply", ["apply", "-auto-approve", "-var-file", "vars.tfvars.json"])
 
-    def apply(self, plan_file):
-        return self._do("apply", ["apply", str(plan_file)])
-
-    def destroy_plan(self, *, plan_file, variables):
+    def destroy(self, *, variables):
         return self._do(
-            "plan", ["plan", "-destroy", "-var-file", "vars.tfvars.json", "-out", str(plan_file)]
+            "apply", ["apply", "-destroy", "-auto-approve", "-var-file", "vars.tfvars.json"]
         )
 
     def output(self):
@@ -110,7 +107,7 @@ def workspace(tmp_path):
     return source
 
 
-def test_provision_runs_a_saved_plan_then_ansible_and_logs_every_step(
+def test_provision_applies_then_runs_ansible_and_logs_every_step(
     app, client, tmp_path, workspace
 ):
     terraform = FakeTerraform(workspace)
@@ -124,7 +121,6 @@ def test_provision_runs_a_saved_plan_then_ansible_and_logs_every_step(
     for line in (
         "provisioning group lab",
         "terraform init: succeeded",
-        "terraform plan: succeeded",
         "Plan: 3 to add",
         "terraform apply: succeeded",
         "wait for SSH: succeeded",
@@ -133,12 +129,11 @@ def test_provision_runs_a_saved_plan_then_ansible_and_logs_every_step(
         assert line in log
 
     init = terraform.call("init")
-    assert f"key=groups/{created['id']}/terraform.tfstate" in init
-    assert "bucket=infrapilot-state-test" in init
+    assert init[1].startswith("path=")
+    assert created["id"] in init[1]
 
-    plan = terraform.call("plan")
-    plan_file = plan[plan.index("-out") + 1]
-    assert terraform.call("apply")[-1] == plan_file
+    apply = terraform.call("apply")
+    assert "-auto-approve" in apply
 
     group = client.get(f"/api/groups/{created['id']}").json()
     assert [instance["instance_id"] for instance in group["instances"]] == ["i-0001", "i-0002"]

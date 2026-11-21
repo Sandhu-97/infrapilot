@@ -14,50 +14,42 @@ class TerraformRunner:
             [self.binary, *args], cwd=self.cwd, capture_output=True, text=True
         )
 
-    def init(self, *, bucket: str, region: str, key: str):
+    def init(self, *, state_path: str):
         return self._run(
             [
                 "init",
                 "-input=false",
                 "-no-color",
                 "-backend-config",
-                f"bucket={bucket}",
-                "-backend-config",
-                f"region={region}",
-                "-backend-config",
-                f"key={key}",
+                f"path={state_path}",
             ]
         )
 
-    def plan(self, *, plan_file: Path, variables: dict):
+    def _variables_file(self, variables: dict) -> Path:
         variables_file = self.cwd / "infrapilot.tfvars.json"
         variables_file.write_text(json.dumps(variables), encoding="utf-8")
+        return variables_file
+
+    def apply(self, *, variables: dict):
         return self._run(
             [
-                "plan",
+                "apply",
                 "-input=false",
                 "-no-color",
-                f"-var-file={variables_file}",
-                "-out",
-                str(plan_file),
+                "-auto-approve",
+                f"-var-file={self._variables_file(variables)}",
             ]
         )
 
-    def apply(self, plan_file: Path):
-        return self._run(["apply", "-input=false", "-no-color", str(plan_file)])
-
-    def destroy_plan(self, *, plan_file: Path, variables: dict):
-        variables_file = self.cwd / "infrapilot.tfvars.json"
-        variables_file.write_text(json.dumps(variables), encoding="utf-8")
+    def destroy(self, *, variables: dict):
         return self._run(
             [
-                "plan",
+                "apply",
                 "-destroy",
                 "-input=false",
                 "-no-color",
-                f"-var-file={variables_file}",
-                "-out",
-                str(plan_file),
+                "-auto-approve",
+                f"-var-file={self._variables_file(variables)}",
             ]
         )
 
@@ -65,4 +57,8 @@ class TerraformRunner:
         result = self._run(["output", "-json"])
         if result.returncode != 0:
             raise RuntimeError(result.stderr or "terraform output failed")
-        return json.loads(result.stdout or "{}")
+        raw = json.loads(result.stdout or "{}")
+        return {
+            key: value["value"] if isinstance(value, dict) and "value" in value else value
+            for key, value in raw.items()
+        }

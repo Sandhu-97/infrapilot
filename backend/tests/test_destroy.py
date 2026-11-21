@@ -51,7 +51,7 @@ def test_destroy_is_queued_once_idle(app, client):
     assert [task for task, _ in app.state.enqueued] == ["provision_group", "destroy_group"]
 
 
-def test_destroy_plans_then_applies_and_marks_the_group_gone(app, client, tmp_path):
+def test_destroy_applies_and_marks_the_group_gone(app, client, tmp_path):
     source, work = make_workspace(tmp_path)
     created = client.post("/api/groups", json=payload()).json()
     app.state.finish_jobs("succeeded")
@@ -63,13 +63,12 @@ def test_destroy_plans_then_applies_and_marks_the_group_gone(app, client, tmp_pa
     assert job["status"] == "succeeded"
     for line in (
         "terraform init: succeeded",
-        "terraform destroy plan: succeeded",
         "terraform apply: succeeded",
         "group destroyed",
     ):
         assert line in job["log"]
-    assert "-destroy" in terraform.call("plan")
-    assert terraform.call("apply")[-1].endswith("destroy.tfplan")
+    assert "-destroy" in terraform.call("apply")
+    assert "-auto-approve" in terraform.call("apply")
 
     group = client.get(f"/api/groups/{created['id']}").json()
     assert group["status"] == "destroyed"

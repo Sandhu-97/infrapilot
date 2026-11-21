@@ -16,7 +16,7 @@ def test_job_detail_reports_a_final_status_and_the_log(app, client):
 
     assert job["status"] == "succeeded"
     assert job["type"] == "provision"
-    assert "terraform plan: succeeded" in job["log"]
+    assert "terraform apply: succeeded" in job["log"]
     assert job["log"].startswith("provisioning group lab")
     assert "steps" not in job
 

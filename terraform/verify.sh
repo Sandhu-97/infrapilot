@@ -35,14 +35,14 @@ for forbidden in aws_nat_gateway aws_eip aws_iam_role aws_iam_policy aws_lb aws_
   fi
 done
 
-echo "== backend carries no bucket =="
-backend=$(sed -n '/backend "s3"/,/^[[:space:]]*}/p' "$ROOT/root/backend.tf" 2>/dev/null || true)
+echo "== backend is local and unpinned =="
+backend=$(sed -n '/backend "local"/,/^[[:space:]]*}/p' "$ROOT/root/backend.tf" 2>/dev/null || true)
 if [ -z "$backend" ]; then
-  fail "no backend \"s3\" block found"
-elif echo "$backend" | grep -q "bucket"; then
-  fail "the backend block must not pin a bucket; pass it with -backend-config"
+  fail "no backend \"local\" block found"
+elif echo "$backend" | grep -q "path"; then
+  fail "the backend block must not pin a path; pass it with -backend-config"
 else
-  ok "backend block is partial"
+  ok "backend block is local and partial"
 fi
 
 echo "== summary =="

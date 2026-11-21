@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.models import Group, Job
 from app.services.joblog import log_line
 
-STEPS = ("terraform init", "terraform plan", "terraform apply")
+STEPS = ("terraform init", "terraform apply")
 
 
 def run_provision_demo(session_factory: sessionmaker[Session], group_id: str) -> None:

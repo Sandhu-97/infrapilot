@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     aws_region: str
     vpc_id: str
     subnet_id: str
-    state_bucket: str
+    state_dir: str = "/data/tfstate"
     key_pair_name: str
     ssh_private_key: str
     ssh_user: str = "ubuntu"

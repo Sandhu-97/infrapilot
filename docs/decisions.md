@@ -20,10 +20,15 @@ in force.
 
 ## Provisioning
 
-- **Terraform with saved plans.** `plan -out`, then `apply` that exact plan; never
-  `apply -auto-approve`. The plan text is part of the job log.
-- **State in S3, configured at init.** The backend block holds no bucket or ids; they arrive via
-  `-backend-config`, so no account detail is hardcoded.
+- **Terraform applies directly.** `apply -auto-approve` with a variables file; destroy is
+  `apply -destroy -auto-approve`. Terraform always plans internally and prints that plan into the
+  job log, so the earlier `plan -out` step was removed: a saved plan only means something when a
+  human reads and approves it, and this app is unattended.
+- **State on the data volume, configured at init.** The backend block is `local` with no path; the
+  path arrives via `-backend-config`, so `docker compose down -v` takes the state with it. There is
+  no bucket and no S3 permission, and the only setup left is credentials, a VPC, a subnet and a key
+  pair. The accepted cost: wiping the volume while instances run leaves them to be terminated in the
+  console.
 - **A hardcoded instance allowlist** (`t3.micro`, `t3.small`), 1–5 instances, 8–16 GB volumes. There
   is no free-tier-eligibility API and no `ce:GetCostAndUsage`; spend is bounded by the credit balance
   and by running one group at a time.
@@ -53,15 +58,15 @@ in force.
 - **Failure semantics:** a Terraform failure fails the group; an Ansible failure keeps it `active`
   with per-instance results, so it can be re-run or destroyed.
 - **Concurrency:** one job globally, one per group; a busy group returns 409 with the active job id.
-- **Destroy leaves the S3 state object** so the group stays in history.
+- **Destroy leaves the state file** so the group stays in history.
 
 ## Open
 
 - **Real-AWS verification is the one unfinished item.** Nothing in this repository has run against a
   real account or a real machine: the SSH/Ansible path is proven by unit tests, a container converge
-  of the nginx role, and Terraform plan tests, not by an actual provision. Closing it needs:
-  `STATE_BUCKET`, `KEY_PAIR_NAME`, a private key readable at `SSH_PRIVATE_KEY`, real `VPC_ID` and
-  `SUBNET_ID`, and one consistent region across `.env` and the bucket. Then: create a two-instance
+  of the nginx role, and Terraform plan tests, not by an actual provision. Closing it needs
+  `KEY_PAIR_NAME`, a private key readable at `SSH_PRIVATE_KEY`, real `VPC_ID` and `SUBNET_ID`, and
+  one consistent region. Then: create a two-instance
   `t3.micro` group with nginx, confirm both instances serve on the chosen port and report success;
   create with all four profiles; confirm 422s for a disallowed type, too many instances and a
   malformed rule; force a Terraform failure and verify the group fails at that step; stop the api
