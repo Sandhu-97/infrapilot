@@ -1,0 +1,70 @@
+# Decisions
+
+Why InfraPilot looks the way it does. Each entry is a choice that was made deliberately and is still
+in force.
+
+## Runtime
+
+- **One process, one thread.** Jobs need "background work with recorded progress", not a broker. The
+  runner is a dict of task functions, one FIFO queue and one daemon thread. No Celery, no Redis, no
+  worker image.
+- **SQLite instead of Postgres.** A single file on a volume is enough for one user. `docker compose
+  down -v` is the reset button and the only copy of the data.
+- **No migration tool.** Tables are created at startup. A schema change therefore requires
+  `docker compose down -v`; there is no upgrade path, and that is accepted.
+- **Polling instead of SSE.** The job log is one `jobs.log` text column. The job page polls
+  `GET /api/jobs/{id}` every two seconds and stops on a terminal status.
+- **Static React instead of Next.js.** Every page was a client component, so Next only supplied
+  routing and a Node server for five static pages. Vite builds a static bundle that nginx serves
+  with a SPA fallback; Node exists only at build time.
+
+## Provisioning
+
+- **Terraform with saved plans.** `plan -out`, then `apply` that exact plan; never
+  `apply -auto-approve`. The plan text is part of the job log.
+- **State in S3, configured at init.** The backend block holds no bucket or ids; they arrive via
+  `-backend-config`, so no account detail is hardcoded.
+- **A hardcoded instance allowlist** (`t3.micro`, `t3.small`), 1–5 instances, 8–16 GB volumes. There
+  is no free-tier-eligibility API and no `ce:GetCostAndUsage`; spend is bounded by the credit balance
+  and by running one group at a time.
+- **Intake never calls AWS.** Creating a group only writes rows and enqueues work; a test proves the
+  endpoint does not touch EC2.
+
+## Configuration and transport
+
+- **Ansible over SSH instead of Puppet.** Puppet is pull-based and needs a Puppet Server for a
+  handful of instances. Ansible pushes from the api container, so there is no server, no autosign,
+  no agent TLS, no facts file. The full Puppet implementation is in the baseline commit history.
+- **Exit codes:** Ansible's 0 is the only success. Puppet treated 0 and 2 as success; that rule was
+  inverted with the migration.
+- **One `ansible-playbook` per instance**, so every instance gets its own exit code and stdout.
+- **SSH on 22, opened by the user's inbound rules.** The form seeds 22 and 80. Host keys are not
+  verified: instances are ephemeral, and disabling verification is the accepted trade-off for
+  automation without a known_hosts lifecycle.
+- **Key material**: an existing EC2 key pair, private key mounted read-only. No Parameter Store, no
+  instance profile, no user_data, no IAM role on the instances.
+
+## Domain rules
+
+- **A group name is required, unique, and is the destroy confirmation token.**
+- **Ports must be reachable.** Creating a group whose selected profile port has no matching inbound
+  rule returns 422 pointing at the rule rows, rather than warning.
+- **Profiles are fixed at creation.** A different set means a new group.
+- **Failure semantics:** a Terraform failure fails the group; an Ansible failure keeps it `active`
+  with per-instance results, so it can be re-run or destroyed.
+- **Concurrency:** one job globally, one per group; a busy group returns 409 with the active job id.
+- **Destroy leaves the S3 state object** so the group stays in history.
+
+## Open
+
+- **Real-AWS verification is the one unfinished item.** Nothing in this repository has run against a
+  real account or a real machine: the SSH/Ansible path is proven by unit tests, a container converge
+  of the nginx role, and Terraform plan tests, not by an actual provision. Closing it needs:
+  `STATE_BUCKET`, `KEY_PAIR_NAME`, a private key readable at `SSH_PRIVATE_KEY`, real `VPC_ID` and
+  `SUBNET_ID`, and one consistent region across `.env` and the bucket. Then: create a two-instance
+  `t3.micro` group with nginx, confirm both instances serve on the chosen port and report success;
+  create with all four profiles; confirm 422s for a disallowed type, too many instances and a
+  malformed rule; force a Terraform failure and verify the group fails at that step; stop the api
+  mid-run and verify the restart sweep marks the job failed; confirm a second action returns 409;
+  stop instances in the console and verify Refresh updates state; destroy and confirm the instances
+  and security group are gone. Stop or destroy everything afterwards.
