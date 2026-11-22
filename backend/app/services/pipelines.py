@@ -49,6 +49,7 @@ def _variables(group: Group, settings: Settings) -> dict:
     return {
         "region": settings.aws_region,
         "group_id": group.id,
+        "group_name": group.name,
         "instance_count": group.instance_count,
         "instance_type": group.instance_type,
         "volume_gb": group.volume_gb,

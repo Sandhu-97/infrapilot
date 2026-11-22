@@ -19,27 +19,6 @@
         enabled: true
       when: profiles.nginx is defined
 
-    - name: Install Python
-      ansible.builtin.apt:
-        name: "python{{ profiles.python.version | default('3.12') }}"
-        state: present
-        update_cache: true
-      when: profiles.python is defined
-
-    - name: Install pip
-      ansible.builtin.apt:
-        name: python3-pip
-        state: present
-      when: profiles.python is defined
-
-    - name: Install requested pip packages
-      ansible.builtin.pip:
-        name: "{{ item }}"
-        state: present
-        executable: pip3
-      loop: "{{ profiles.python.pip_packages | default([]) }}"
-      when: profiles.python is defined
-
     - name: Install Java
       ansible.builtin.apt:
         name: "openjdk-{{ profiles.java.version | default('21') }}-jdk"

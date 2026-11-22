@@ -4,18 +4,6 @@ PROFILES: dict[str, dict] = {
         "properties": {},
         "additionalProperties": False,
     },
-    "python": {
-        "type": "object",
-        "properties": {
-            "version": {"type": "string", "pattern": "^3[.][0-9]+$", "default": "3.12"},
-            "pip_packages": {
-                "type": "array",
-                "items": {"type": "string"},
-                "default": [],
-            },
-        },
-        "additionalProperties": False,
-    },
     "java": {
         "type": "object",
         "properties": {

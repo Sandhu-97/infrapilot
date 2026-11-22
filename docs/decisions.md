@@ -78,7 +78,7 @@ in force.
   actual provision. Closing it needs `KEY_PAIR_NAME`, a private key readable at `SSH_PRIVATE_KEY`,
   real `VPC_ID` and `SUBNET_ID`, and one consistent region. Then: create a two-instance
   `t3.micro` group with nginx, confirm both instances serve on the chosen port and report success;
-  create with all four profiles; confirm 422s for a disallowed type, too many instances and a
+  create with all three profiles; confirm 422s for a disallowed type, too many instances and a
   malformed rule; force a Terraform failure and verify the group fails at that step; confirm a
   second action returns 409; destroy and confirm the instances and security group are gone. Stop or
   destroy everything afterwards.

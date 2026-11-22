@@ -13,6 +13,7 @@ class FakeTerraform:
     def __init__(self, fail_on=None, outputs=None):
         self.fail_on = fail_on
         self.calls = []
+        self.variables = None
         self.outputs = outputs or {
             "instance_ids": ["i-0001", "i-0002"],
             "public_ips": ["203.0.113.11", "203.0.113.12"],
@@ -35,6 +36,7 @@ class FakeTerraform:
         return self._do("init", ["init", f"path={state_path}"])
 
     def apply(self, *, variables):
+        self.variables = variables
         return self._do("apply", ["apply", "-auto-approve", "-var-file", "vars.tfvars.json"])
 
     def destroy(self, *, variables):
@@ -119,6 +121,7 @@ def test_provision_applies_then_runs_ansible_and_logs_every_step(
 
     apply = terraform.call("apply")
     assert "-auto-approve" in apply
+    assert terraform.variables["group_name"] == "lab"
 
     group = client.get(f"/api/groups/{created['id']}").json()
     assert [instance["instance_id"] for instance in group["instances"]] == ["i-0001", "i-0002"]

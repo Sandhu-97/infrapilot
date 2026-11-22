@@ -1,9 +1,9 @@
-def test_catalog_lists_the_four_profiles(client):
+def test_catalog_lists_the_three_profiles(client):
     response = client.get("/api/profiles")
 
     assert response.status_code == 200
     body = response.json()
-    assert [profile["name"] for profile in body] == ["nginx", "python", "java", "docker"]
+    assert [profile["name"] for profile in body] == ["nginx", "java", "docker"]
 
 
 def test_nginx_profile_has_no_configuration_fields(client):

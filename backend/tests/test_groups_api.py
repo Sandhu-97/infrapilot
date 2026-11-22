@@ -81,7 +81,7 @@ def test_profiles_do_not_require_an_inbound_service_port(client):
         "/api/groups",
         json=payload(
             inbound_rules=[{"port": 22, "cidr": "0.0.0.0/0"}],
-            profiles={"python": {}, "java": {}, "docker": {}},
+            profiles={"java": {}, "docker": {}},
         ),
     )
 
