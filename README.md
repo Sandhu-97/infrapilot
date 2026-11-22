@@ -1,17 +1,17 @@
 # InfraPilot
 
 A local dashboard that provisions a group of EC2 instances with Terraform, converges the chosen
-profiles onto them with Ansible over SSH, and shows per-instance results and live job logs.
+profiles onto them with Ansible over SSH, and shows group-level results and live job logs.
 
 One form creates 1–5 identical instances. The app stores the profile choice on the group, then runs
-one `ansible-playbook` per instance and keeps each instance's exit code and output.
+one `ansible-playbook` against all instances and keeps the combined output in the job log.
 
 ## What it does
 
 - **Terraform**: applies with `-auto-approve`; the plan it is about to execute appears in the job log.
 - **Ansible**: one playbook handles the four profiles (`nginx`, `python`, `java`, `docker`).
   Parameters are validated per profile against JSON Schema and passed as extra vars.
-- **Per-instance results**: exit code and output for every run, plus a re-run action.
+- **Ansible results**: one group-level success/failure and combined output, plus a re-run action.
 - **Destroy**: typed group-name confirmation, then `terraform apply -destroy`.
 - **Refresh**: re-reads instance state and public IPs from EC2 without creating a job.
 

@@ -48,6 +48,7 @@ class Instance(Base):
     private_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
     public_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
     state: Mapped[str] = mapped_column(String(20), default="pending")
+    # Keep these mapped for existing SQLite volumes; Ansible results are now stored in job logs.
     last_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
     last_exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_output: Mapped[str] = mapped_column(Text, default="")

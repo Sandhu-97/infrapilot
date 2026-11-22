@@ -32,13 +32,6 @@ export type GroupSummary = {
   created_at: string;
 };
 
-export type RunResult = {
-  status: string;
-  exit_code: number | null;
-  output: string;
-  reason: string | null;
-};
-
 export type Instance = {
   id: string;
   ordinal: number;
@@ -46,7 +39,6 @@ export type Instance = {
   instance_id: string | null;
   private_ip: string | null;
   public_ip: string | null;
-  last_result: RunResult | null;
 };
 
 export type GroupDetail = GroupSummary & {

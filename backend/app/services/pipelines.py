@@ -39,6 +39,19 @@ def _log_output(session: Session, job: Job, text: str) -> None:
             log_line(session, job.id, line.rstrip())
 
 
+def _apply_profiles(session: Session, job: Job, ansible, instances, profiles, secrets) -> bool:
+    result = ansible.apply(
+        {instance.ec2_instance_id: instance.public_ip for instance in instances},
+        profiles,
+        secrets=secrets,
+    )
+    _log_output(session, job, result.stdout)
+    _log_output(session, job, result.stderr)
+    succeeded = result.returncode == 0
+    log_line(session, job.id, f"ansible: {'succeeded' if succeeded else 'failed'}")
+    return succeeded
+
+
 def _variables(group: Group, settings: Settings) -> dict:
     return {
         "region": settings.aws_region,
@@ -126,13 +139,7 @@ def provision_group(
             return
         log_line(session, job.id, "wait for SSH: succeeded")
 
-        outcomes = ansible.apply(
-            {instance.ec2_instance_id: instance.public_ip for instance in instances},
-            group.profiles,
-            secrets=secrets,
-        )
-        succeeded = _store_outcomes(session, job, instances, outcomes)
-        log_line(session, job.id, "ansible: succeeded" if succeeded else "ansible: failed")
+        succeeded = _apply_profiles(session, job, ansible, instances, group.profiles, secrets)
 
         log_line(
             session, job.id, "provisioning complete" if succeeded else "ansible reported failures"
@@ -166,13 +173,7 @@ def rerun_group(
             _fail(session, job, group, "active")
             return
 
-        outcomes = ansible.apply(
-            {instance.ec2_instance_id: instance.public_ip for instance in instances},
-            group.profiles,
-            secrets=secrets,
-        )
-        succeeded = _store_outcomes(session, job, instances, outcomes)
-        log_line(session, job.id, "ansible: succeeded" if succeeded else "ansible: failed")
+        succeeded = _apply_profiles(session, job, ansible, instances, group.profiles, secrets)
 
         log_line(session, job.id, "re-run complete" if succeeded else "ansible reported failures")
         job.status = "succeeded" if succeeded else "failed"
@@ -251,27 +252,3 @@ def _sync_instances(instances, outputs: dict, session: Session) -> None:
         instance.public_ip = public_ips[index] if index < len(public_ips) else None
         instance.state = "running"
     session.commit()
-
-
-def _store_outcomes(session: Session, job: Job, instances, outcomes) -> bool:
-    all_succeeded = True
-    for instance in instances:
-        outcome = outcomes.get(instance.ec2_instance_id)
-        if outcome is None:
-            all_succeeded = False
-            instance.last_status = "failed"
-            instance.last_exit_code = None
-            instance.last_output = ""
-            instance.last_reason = "no result recorded for this instance"
-            log_line(session, job.id, f"instance {instance.ordinal}: failed")
-            continue
-
-        if outcome.status != "succeeded":
-            all_succeeded = False
-        instance.last_status = outcome.status
-        instance.last_exit_code = outcome.exit_code
-        instance.last_output = outcome.output
-        instance.last_reason = outcome.reason
-        log_line(session, job.id, f"instance {instance.ordinal}: {outcome.status}")
-    session.commit()
-    return all_succeeded

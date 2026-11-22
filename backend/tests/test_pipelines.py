@@ -54,13 +54,19 @@ class FakeTerraform:
 
 
 class FakeAnsible:
-    def __init__(self, codes=None, raise_timeout=False, output="ok=6 changed=4 unreachable=0 failed=0"):
-        self.codes = codes or {}
+    def __init__(
+        self,
+        exit_code=0,
+        raise_timeout=False,
+        output="changed: [i-0001]\nchanged: [i-0002]\nPLAY RECAP: ok=6 changed=4 unreachable=0 failed=0",
+    ):
+        self.exit_code = exit_code
         self.raise_timeout = raise_timeout
         self.output = output
         self.waited_for = None
         self.applied = None
         self.profiles = None
+        self.calls = 0
 
     def wait_ready(self, hosts):
         self.waited_for = list(hosts)
@@ -68,17 +74,10 @@ class FakeAnsible:
             raise TimeoutError("instances never accepted SSH")
 
     def apply(self, hosts_by_instance, profiles, secrets=()):
+        self.calls += 1
         self.applied = dict(hosts_by_instance)
         self.profiles = profiles
-        return {
-            instance_id: SimpleNamespace(
-                status="succeeded" if self.codes.get(instance_id, 0) == 0 else "failed",
-                exit_code=self.codes.get(instance_id, 0),
-                output=self.output,
-                reason=None,
-            )
-            for instance_id in hosts_by_instance
-        }
+        return completed(self.exit_code, self.output)
 
 
 def make_provision(app, client, terraform, ansible):
@@ -127,10 +126,10 @@ def test_provision_applies_then_runs_ansible_and_logs_every_step(
     assert group["status"] == "active"
     assert ansible.waited_for == ["203.0.113.11", "203.0.113.12"]
     assert ansible.applied == {"i-0001": "203.0.113.11", "i-0002": "203.0.113.12"}
-    assert [instance["last_result"]["status"] for instance in group["instances"]] == [
-        "succeeded",
-        "succeeded",
-    ]
+    assert ansible.calls == 1
+    assert all("last_result" not in instance for instance in group["instances"])
+    assert "changed: [i-0001]" in log
+    assert "changed: [i-0002]" in log
 
 
 def test_a_terraform_failure_stops_the_log_before_the_ssh_step(
@@ -151,30 +150,29 @@ def test_a_terraform_failure_stops_the_log_before_the_ssh_step(
     assert client.get(f"/api/groups/{created['id']}").json()["status"] == "failed"
 
 
-def test_a_failed_ansible_run_keeps_the_group_with_per_instance_results(
-    app, client
-):
+def test_a_failed_ansible_run_keeps_the_group_and_logs_one_combined_result(app, client):
     terraform = FakeTerraform()
-    ansible = FakeAnsible(codes={"i-0002": 2})
+    ansible = FakeAnsible(
+        exit_code=2,
+        output="fatal: [i-0002]: FAILED! => apt could not install nginx",
+    )
 
     created = make_provision(app, client, terraform, ansible)
 
     job = client.get(f"/api/jobs/{created['job_id']}").json()
     assert job["status"] == "failed"
     assert "ansible: failed" in job["log"]
+    assert "fatal: [i-0002]" in job["log"]
 
     group = client.get(f"/api/groups/{created['id']}").json()
     assert group["status"] == "active"
-    assert [instance["last_result"]["status"] for instance in group["instances"]] == [
-        "succeeded",
-        "failed",
-    ]
+    assert all("last_result" not in instance for instance in group["instances"])
 
 
 def test_ansible_exit_code_two_is_a_failure(app, client):
     terraform = FakeTerraform()
 
-    created = make_provision(app, client, terraform, FakeAnsible(codes={"i-0001": 2}))
+    created = make_provision(app, client, terraform, FakeAnsible(exit_code=2))
 
     assert client.get(f"/api/jobs/{created['job_id']}").json()["status"] == "failed"
 
@@ -192,28 +190,28 @@ def test_waiting_for_ssh_times_out_and_skips_ansible(app, client):
     assert ansible.applied is None
 
 
-def test_rerun_records_a_new_result_for_every_instance(app, client):
+def test_rerun_logs_one_combined_ansible_result(app, client):
     terraform = FakeTerraform()
-    created = make_provision(
-        app, client, terraform, FakeAnsible(codes={"i-0002": 2})
-    )
+    created = make_provision(app, client, terraform, FakeAnsible(exit_code=2))
 
     response = client.post(f"/api/groups/{created['id']}/rerun")
     assert response.status_code == 202
 
+    ansible = FakeAnsible()
     rerun_group(
         app.state.session_factory,
         app.state.settings,
         created["id"],
-        ansible=FakeAnsible(),
+        ansible=ansible,
     )
 
     group = client.get(f"/api/groups/{created['id']}").json()
-    assert [instance["last_result"]["status"] for instance in group["instances"]] == [
-        "succeeded",
-        "succeeded",
-    ]
+    assert ansible.calls == 1
+    assert all("last_result" not in instance for instance in group["instances"])
     assert group["status"] == "active"
 
-    jobs = client.get("/api/jobs").json()
-    assert [job["type"] for job in jobs] == ["rerun", "provision"]
+    job = client.get(f"/api/jobs/{response.json()['job_id']}").json()
+    assert job["type"] == "rerun"
+    assert job["status"] == "succeeded"
+    assert "changed: [i-0001]" in job["log"]
+    assert "changed: [i-0002]" in job["log"]

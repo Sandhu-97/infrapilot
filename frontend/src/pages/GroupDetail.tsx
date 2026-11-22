@@ -105,7 +105,7 @@ export default function GroupDetail() {
             {group.latest_job_id ? (
               <>
                 {" · "}
-                <Link to={`/jobs/${group.latest_job_id}`}>Job</Link>
+                <Link to={`/jobs/${group.latest_job_id}`}>Latest job log</Link>
               </>
             ) : null}
           </p>
@@ -168,7 +168,7 @@ export default function GroupDetail() {
       <section className="section">
         <div className="section__head">
           <h2>Instances</h2>
-          <p className="faint">Last configured result is kept per server</p>
+          <p className="faint">Ansible output is in the latest job log.</p>
         </div>
         <div className="table-wrap">
           <table className="table table--stack">
@@ -177,7 +177,6 @@ export default function GroupDetail() {
                 <th scope="col">Instance</th>
                 <th scope="col">State</th>
                 <th scope="col">Public IP</th>
-                <th scope="col">Last run</th>
               </tr>
             </thead>
             <tbody>
@@ -191,31 +190,6 @@ export default function GroupDetail() {
                   </td>
                   <td data-label="Public IP" className="cell-mono">
                     {instance.public_ip ?? "—"}
-                  </td>
-                  <td data-label="Last run">
-                    {instance.last_result ? (
-                      <div className="stack">
-                        <div className="row">
-                          <StatusPill status={instance.last_result.status} />
-                          {instance.last_result.exit_code !== null ? (
-                            <span className="faint mono">
-                              exit {instance.last_result.exit_code}
-                            </span>
-                          ) : null}
-                        </div>
-                        {instance.last_result.reason ? (
-                          <p className="field__error">{instance.last_result.reason}</p>
-                        ) : null}
-                        {instance.last_result.output ? (
-                          <details>
-                            <summary>Output</summary>
-                            <pre className="log log--inline">{instance.last_result.output}</pre>
-                          </details>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <span className="faint">not run</span>
-                    )}
                   </td>
                 </tr>
               ))}

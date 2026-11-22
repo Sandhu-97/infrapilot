@@ -31,14 +31,6 @@ def _instance_dict(instance: Instance) -> dict:
         "instance_id": instance.ec2_instance_id,
         "private_ip": instance.private_ip,
         "public_ip": instance.public_ip,
-        "last_result": None
-        if instance.last_status is None
-        else {
-            "status": instance.last_status,
-            "exit_code": instance.last_exit_code,
-            "output": instance.last_output,
-            "reason": instance.last_reason,
-        },
     }
 
 

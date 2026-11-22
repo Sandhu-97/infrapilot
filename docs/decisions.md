@@ -46,7 +46,8 @@ in force.
   no agent TLS, no facts file. The full Puppet implementation is in the baseline commit history.
 - **Exit codes:** Ansible's 0 is the only success. Puppet treated 0 and 2 as success; that rule was
   inverted with the migration.
-- **One `ansible-playbook` per instance**, so every instance gets its own exit code and stdout.
+- **One `ansible-playbook` per group**, using one temporary inventory for its instances. The combined
+  output is kept in the job log; the job fails if any host fails.
 - **SSH on 22, opened by the user's inbound rules.** The form seeds 22 and 80. Host keys are not
   verified: instances are ephemeral, and disabling verification is the accepted trade-off for
   automation without a known_hosts lifecycle.
@@ -60,8 +61,8 @@ in force.
   control the rules separately; selecting nginx does not require port 80 to be open. nginx uses the
   package's default site on port 80.
 - **Profiles are fixed at creation.** A different set means a new group.
-- **Failure semantics:** a Terraform failure fails the group; an Ansible failure keeps it `active`
-  with per-instance results, so it can be re-run or destroyed.
+- **Failure semantics:** a Terraform failure fails the group; an Ansible failure keeps it `active`,
+  with the combined result in the job log, so it can be re-run or destroyed.
 - **Concurrency:** one job globally, one per group; a busy group returns 409 with the active job id.
 - **Destroy leaves the state file** so the group stays in history.
 

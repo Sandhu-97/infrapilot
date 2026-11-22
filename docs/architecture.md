@@ -13,7 +13,7 @@ api (:8000)
    ├── SQLite (/data)       groups, instances, jobs
    ├── JobRunner            one daemon thread, one FIFO queue
    ├── TerraformRunner      terraform init/apply, state on the data volume
-   └── AnsibleRunner        wait for SSH, then ansible-playbook per instance
+   └── AnsibleRunner        wait for SSH, then ansible-playbook once per group
 ```
 
 - The database is a single SQLite file on the `data` volume, in WAL mode. There is no migration
@@ -39,10 +39,9 @@ api (:8000)
 4. The app reads `instance_ids`, `private_ips` and `public_ips` from Terraform's outputs and stores
    them on the instance rows.
 5. It waits (bounded) for SSH to accept the key on every instance with a public IP.
-6. One `ansible-playbook` per instance, with a single-host inventory, the mounted key, and the
-   group's profiles as extra vars.
-7. Results are written onto each instance row (`last_status`, `last_exit_code`, `last_output`,
-   `last_reason`). Only the latest result is kept.
+6. One `ansible-playbook` for the group, with a temporary inventory containing every instance, the
+   mounted key, and the group's profiles as extra vars. Ansible runs on up to five hosts in parallel.
+7. The combined Ansible output goes into the job log. The job succeeds only if every host succeeds.
 
 Failures:
 

@@ -54,7 +54,7 @@ The private key stays a mounted file. It is never written to Terraform state, jo
 
 ## 3. Security group input
 
-The create form seeds inbound `22/tcp` and `80/tcp` from `0.0.0.0/0`. Port 22 is how the app reaches the instances; remove it and jobs fail at the "wait for SSH" step, with the reason recorded per instance.
+The create form seeds inbound `22/tcp` and `80/tcp` from `0.0.0.0/0`. Port 22 is how the app reaches the instances; remove it and jobs fail at the "wait for SSH" step, with the unreachable hosts listed in the job log.
 
 That means instances are reachable from anywhere on 22, protected only by the key pair. This is an accepted lab trade-off. You can narrow the CIDR if you know your egress address — but it changes, and a stale rule shows up as an unreachable host rather than an obvious permission error.
 
@@ -90,6 +90,6 @@ Then create a 1-instance group with nginx and both seeded rules. What you should
 
 - a job with the steps `terraform init`, `terraform apply` (which prints the plan first), `wait for SSH`, `ansible`;
 - the plan text in the job log;
-- either per-instance `succeeded`, or a failed instance whose output is Ansible's own explanation.
+- one group-level Ansible result. The combined job log includes host names and Ansible's output.
 
-If `wait for SSH` fails, check the instance's security group has 22, that `KEY_PAIR_NAME` matches, and that `SSH_DIR` really contains the private key. If Ansible exits non-zero, read the output — Ansible treats exit 2 as a failure, so do not read it as "changed".
+If `wait for SSH` fails, check the security group has 22, that `KEY_PAIR_NAME` matches, and that `SSH_DIR` really contains the private key. If Ansible exits non-zero, read the output — Ansible treats exit 2 as a failure, so do not read it as "changed".

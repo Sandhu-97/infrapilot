@@ -31,12 +31,6 @@ function group(overrides: Record<string, unknown> = {}) {
         instance_id: "i-0001",
         private_ip: "10.0.1.11",
         public_ip: "203.0.113.11",
-        last_result: {
-          status: "succeeded",
-          exit_code: 0,
-          output: "ok: [203.0.113.11] task nginx : install nginx",
-          reason: null,
-        },
       },
       {
         id: "i2",
@@ -45,12 +39,6 @@ function group(overrides: Record<string, unknown> = {}) {
         instance_id: "i-0002",
         private_ip: "10.0.1.12",
         public_ip: null,
-        last_result: {
-          status: "failed",
-          exit_code: 1,
-          output: "fatal: [203.0.113.12]: FAILED! => apt could not find nginx",
-          reason: null,
-        },
       },
     ],
     ...overrides,
@@ -106,23 +94,27 @@ it("shows every instance with its state and address", async () => {
   expect(screen.getByText("stopped")).toBeTruthy();
 });
 
-it("shows the last ansible result and output for each instance", async () => {
+it("directs the user to the unified latest job log", async () => {
   stubApi(() => json(group()));
 
   renderPage();
 
-  expect(await screen.findByText(/task nginx : install nginx/)).toBeTruthy();
-  expect(screen.getByText(/apt could not find nginx/)).toBeTruthy();
-  expect(screen.getByText("exit 1")).toBeTruthy();
+  expect(await screen.findByText("Ansible output is in the latest job log.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: /latest job log/i }).getAttribute("href")).toBe(
+    "/jobs/job-1",
+  );
+  expect(screen.queryByText("Last run")).toBeNull();
 });
 
-it("links back to the dashboard and to the job", async () => {
+it("links back to the dashboard and to the latest job log", async () => {
   stubApi(() => json(group()));
 
   renderPage();
 
   expect((await screen.findByRole("link", { name: /dashboard/i })).getAttribute("href")).toBe("/");
-  expect(screen.getByRole("link", { name: /job/i }).getAttribute("href")).toBe("/jobs/job-1");
+  expect(screen.getByRole("link", { name: /latest job log/i }).getAttribute("href")).toBe(
+    "/jobs/job-1",
+  );
 });
 
 it("re-runs ansible and goes to the new job", async () => {

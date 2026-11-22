@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -13,10 +14,16 @@ def completed(returncode=0, stdout="", stderr=""):
 class RecordingRun:
     def __init__(self, responses=None):
         self.calls = []
+        self.inventories = []
+        self.inventory_paths = []
         self.responses = responses or (lambda args: completed())
 
     def __call__(self, args):
         self.calls.append(list(args))
+        if "--private-key" in args:
+            inventory = Path(args[args.index("-i") + 1])
+            self.inventory_paths.append(inventory)
+            self.inventories.append(inventory.read_text(encoding="utf-8"))
         return self.responses(args)
 
 
@@ -32,18 +39,23 @@ def runner(run, timeout=0):
     )
 
 
-def test_apply_runs_one_playbook_per_instance():
+def test_apply_runs_once_with_all_instances_in_the_inventory():
     run = RecordingRun()
 
-    outcomes = runner(run).apply({"i-0001": "203.0.113.11", "i-0002": "203.0.113.12"}, {"nginx": {}})
+    result = runner(run).apply(
+        {"i-0001": "203.0.113.11", "i-0002": "203.0.113.12"}, {"nginx": {}}
+    )
 
-    assert set(outcomes) == {"i-0001", "i-0002"}
-    assert len(run.calls) == 2
+    assert result.returncode == 0
+    assert len(run.calls) == 1
     first = run.calls[0]
-    assert "203.0.113.11," in first
+    assert first[first.index("-i") + 1].endswith("inventory.ini")
     assert "ubuntu" == first[first.index("--user") + 1]
     assert "/root/.ssh/lab.pem" == first[first.index("--private-key") + 1]
     assert "/srv/ansible/site.yml" in first
+    assert "i-0001 ansible_host=203.0.113.11" in run.inventories[0]
+    assert "i-0002 ansible_host=203.0.113.12" in run.inventories[0]
+    assert not run.inventory_paths[0].exists()
 
 
 def test_apply_passes_the_profiles_as_extra_vars():
@@ -59,39 +71,46 @@ def test_apply_passes_the_profiles_as_extra_vars():
 def test_zero_is_the_only_success():
     run = RecordingRun(lambda args: completed(0, "ok=5 changed=2 unreachable=0 failed=0"))
 
-    outcomes = runner(run).apply({"i-0001": "203.0.113.11"}, {})
+    result = runner(run).apply({"i-0001": "203.0.113.11"}, {})
 
-    assert outcomes["i-0001"].status == "succeeded"
-    assert outcomes["i-0001"].exit_code == 0
+    assert result.returncode == 0
 
 
-def test_a_non_zero_exit_is_a_failure_even_for_two():
+def test_a_non_zero_exit_is_a_group_failure():
     run = RecordingRun(lambda args: completed(2, "fatal: some task failed"))
 
-    outcomes = runner(run).apply({"i-0001": "203.0.113.11"}, {})
+    result = runner(run).apply({"i-0001": "203.0.113.11"}, {})
 
-    assert outcomes["i-0001"].status == "failed"
-    assert outcomes["i-0001"].exit_code == 2
-    assert "fatal" in outcomes["i-0001"].output
+    assert result.returncode == 2
+    assert "fatal" in result.stdout
 
 
-def test_an_unreachable_host_records_the_reason():
+def test_an_unreachable_host_is_reported_in_the_combined_output():
     run = RecordingRun(lambda args: completed(4, "UNREACHABLE! => ssh: connect to host timed out"))
 
-    outcomes = runner(run).apply({"i-0001": "203.0.113.11"}, {})
+    result = runner(run).apply({"i-0001": "203.0.113.11"}, {})
 
-    assert outcomes["i-0001"].status == "failed"
-    assert outcomes["i-0001"].reason is not None
-    assert "unreachable" in outcomes["i-0001"].reason.lower()
+    assert result.returncode == 4
+    assert "UNREACHABLE" in result.stdout
 
 
-def test_an_instance_without_a_public_ip_fails_without_running_anything():
+def test_a_missing_public_ip_fails_the_group_without_running_anything():
     run = RecordingRun()
 
-    outcomes = runner(run).apply({"i-0001": None}, {})
+    result = runner(run).apply({"i-0001": None}, {})
 
-    assert outcomes["i-0001"].status == "failed"
-    assert "no public IP" in outcomes["i-0001"].reason
+    assert result.returncode != 0
+    assert "missing instance ID or public IP" in result.stderr
+    assert run.calls == []
+
+
+def test_an_empty_inventory_fails_without_running_ansible():
+    run = RecordingRun()
+
+    result = runner(run).apply({}, {})
+
+    assert result.returncode != 0
+    assert "no instances" in result.stderr
     assert run.calls == []
 
 
@@ -120,7 +139,9 @@ def test_wait_ready_times_out():
 def test_secrets_are_redacted_from_the_stored_output():
     run = RecordingRun(lambda args: completed(0, "using key s3cr3t-value"))
 
-    outcomes = runner(run).apply({"i-0001": "203.0.113.11"}, {}, secrets=["s3cr3t-value"])
+    result = runner(run).apply(
+        {"i-0001": "203.0.113.11"}, {}, secrets=["s3cr3t-value"]
+    )
 
-    assert "s3cr3t-value" not in outcomes["i-0001"].output
-    assert "***" in outcomes["i-0001"].output
+    assert "s3cr3t-value" not in result.stdout
+    assert "***" in result.stdout
