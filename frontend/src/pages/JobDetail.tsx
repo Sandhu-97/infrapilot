@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
+import StatusPill from "../components/StatusPill";
 import { getJob, type JobDetail as JobDetailType } from "../lib/api";
 
 const FINAL = ["succeeded", "failed"];
@@ -43,24 +44,49 @@ export default function JobDetail({ pollMs = 2000 }: { pollMs?: number }) {
 
   if (failed) {
     return (
-      <main>
-        <p role="alert">Could not load this job.</p>
-        <Link to="/history">Back to history</Link>
-      </main>
+      <div className="page">
+        <div className="alert" role="alert">
+          Could not load this job.
+        </div>
+        <p>
+          <Link className="backlink" to="/history">
+            ← Back to history
+          </Link>
+        </p>
+      </div>
     );
   }
 
   return (
-    <main>
-      <p>
-        <Link to="/history">Back to history</Link>{" "}
+    <div className="page">
+      <div className="row between">
+        <Link className="backlink" to="/history">
+          ← Back to history
+        </Link>
         {job ? <Link to={`/groups/${job.group_id}`}>Group</Link> : null}
-      </p>
-      <h1>Job {id}</h1>
-      {job ? <p>Job status {job.status}</p> : <p>Loading…</p>}
+      </div>
 
-      <h2>Log</h2>
-      <pre>{job?.log || "Waiting for output…"}</pre>
-    </main>
+      <header className="page-head">
+        <div className="page-head__title">
+          <p className="eyebrow">Run log</p>
+          <div className="row">
+            <h1>Job {id}</h1>
+            {job ? <StatusPill status={job.status} /> : null}
+          </div>
+          <p className="muted">
+            {job ? `Type ${job.type}` : "Loading job…"}
+            {job && !FINAL.includes(job.status) ? " · updating every two seconds" : ""}
+          </p>
+        </div>
+      </header>
+
+      <section className="section">
+        <div className="section__head">
+          <h2>Log</h2>
+          <p className="faint">Newest lines appear at the bottom</p>
+        </div>
+        <pre className="log">{job?.log || "Waiting for output…"}</pre>
+      </section>
+    </div>
   );
 }

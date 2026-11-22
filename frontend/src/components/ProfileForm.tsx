@@ -79,36 +79,39 @@ export default function ProfileForm({ profiles, initialValue = {}, onChange }: P
   }
 
   return (
-    <div>
+    <div className="stack">
       {profiles.map((profile) => {
         const selected = profile.name in value;
 
         return (
           <fieldset key={profile.name}>
             <legend>
-              <label>
+              <label className="checkline">
                 <input
                   type="checkbox"
                   checked={selected}
                   onChange={(event) => toggle(profile, event)}
-                />{" "}
+                />
                 {profile.name}
               </label>
             </legend>
 
             {selected ? (
-              <div>
-                <p>Default port {profile.default_port}</p>
+              <div className="form-grid">
+                <p className="field__hint">
+                  Default port {profile.default_port}. Its port must be open in the rules above.
+                </p>
                 {Object.entries(profile.schema.properties).map(([key, property]) => {
                   const fieldId = `${profile.name}-${key}`;
                   const current = value[profile.name]?.[key];
 
                   return (
-                    <div key={key}>
+                    <div className="field" key={key}>
                       <label htmlFor={fieldId}>{humanize(key)}</label>
                       {property.enum ? (
                         <select
                           id={fieldId}
+                          className="select"
                           value={String(current ?? "")}
                           onChange={(event) =>
                             setField(profile, key, property, event.target.value)
@@ -123,6 +126,7 @@ export default function ProfileForm({ profiles, initialValue = {}, onChange }: P
                       ) : (
                         <input
                           id={fieldId}
+                          className="input"
                           type={property.type === "integer" ? "number" : "text"}
                           value={String(current ?? "")}
                           onChange={(event) =>

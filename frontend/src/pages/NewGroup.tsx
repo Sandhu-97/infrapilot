@@ -69,102 +69,174 @@ export default function NewGroup() {
   }
 
   return (
-    <main>
-      <h1>Create group</h1>
-      <p>
-        <Link to="/">Back to dashboard</Link>
-      </p>
+    <div className="page">
+      <div>
+        <Link className="backlink" to="/">
+          ← Back to dashboard
+        </Link>
+      </div>
 
-      <form onSubmit={submit}>
-        <div>
-          <label htmlFor="name">Group name</label>
-          <input id="name" value={name} onChange={(event) => setName(event.target.value)} />
-          {error?.field === "name" ? <p role="alert">{error.message}</p> : null}
+      <header className="page-head">
+        <div className="page-head__title">
+          <p className="eyebrow">Provision</p>
+          <h1>Create group</h1>
+          <p className="muted">
+            Servers are created by Terraform, then configured by Ansible over SSH.
+          </p>
         </div>
+      </header>
 
-        {config ? (
-          <>
-            <p>Region {config.region} (fixed)</p>
-
-            <div>
-              <label htmlFor="instance-type">Instance type</label>
-              <select
-                id="instance-type"
-                value={instanceType}
-                onChange={(event) => setInstanceType(event.target.value)}
-              >
-                {config.allowed_instance_types.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="instance-count">Instance count</label>
+      <form className="form" onSubmit={submit}>
+        <section className="section">
+          <div className="section__head">
+            <h2>Group</h2>
+          </div>
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="name">Group name</label>
               <input
-                id="instance-count"
-                type="number"
-                min={config.instance_count.min}
-                max={config.instance_count.max}
-                value={instanceCount}
-                onChange={(event) => setInstanceCount(event.target.value)}
+                id="name"
+                className="input"
+                value={name}
+                aria-invalid={error?.field === "name" ? true : undefined}
+                onChange={(event) => setName(event.target.value)}
               />
+              <p className="field__hint">Required and unique. You retype it to destroy.</p>
+              {error?.field === "name" ? (
+                <p className="field__error" role="alert">
+                  {error.message}
+                </p>
+              ) : null}
             </div>
 
-            <div>
-              <label htmlFor="volume">Volume (GB)</label>
-              <input
-                id="volume"
-                type="number"
-                min={config.volume_gb.min}
-                max={config.volume_gb.max}
-                value={volumeGb}
-                onChange={(event) => setVolumeGb(event.target.value)}
-              />
-            </div>
-          </>
+            {config ? (
+              <>
+                <div className="field">
+                  <label htmlFor="instance-type">Instance type</label>
+                  <select
+                    id="instance-type"
+                    className="select"
+                    value={instanceType}
+                    onChange={(event) => setInstanceType(event.target.value)}
+                  >
+                    {config.allowed_instance_types.map((type) => (
+                      <option key={type} value={type}>
+                        {type}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="field__hint">Region {config.region}, fixed</p>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="instance-count">Instance count</label>
+                  <input
+                    id="instance-count"
+                    className="input"
+                    type="number"
+                    min={config.instance_count.min}
+                    max={config.instance_count.max}
+                    value={instanceCount}
+                    onChange={(event) => setInstanceCount(event.target.value)}
+                  />
+                  <p className="field__hint">
+                    {config.instance_count.min}–{config.instance_count.max} identical servers
+                  </p>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="volume">Volume (GB)</label>
+                  <input
+                    id="volume"
+                    className="input"
+                    type="number"
+                    min={config.volume_gb.min}
+                    max={config.volume_gb.max}
+                    value={volumeGb}
+                    onChange={(event) => setVolumeGb(event.target.value)}
+                  />
+                  <p className="field__hint">
+                    gp3 root volume, {config.volume_gb.min}–{config.volume_gb.max} GB
+                  </p>
+                </div>
+              </>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="section">
+          <div className="section__head">
+            <h2>Inbound rules</h2>
+            <p className="faint">
+              Port 22 is how Ansible reaches the server. Every selected profile needs its port open.
+            </p>
+          </div>
+          <div className="stack">
+            {rules.map((rule, index) => (
+              <div className="rule-row" key={index}>
+                <div className="field">
+                  <label htmlFor={`rule-port-${index}`}>Port</label>
+                  <input
+                    id={`rule-port-${index}`}
+                    className="input"
+                    type="number"
+                    value={rule.port}
+                    onChange={(event) => updateRule(index, { port: Number(event.target.value) })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor={`rule-cidr-${index}`}>CIDR</label>
+                  <input
+                    id={`rule-cidr-${index}`}
+                    className="input"
+                    value={rule.cidr}
+                    onChange={(event) => updateRule(index, { cidr: event.target.value })}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--small"
+                  onClick={() => setRules((current) => current.filter((_, i) => i !== index))}
+                >
+                  Remove rule
+                </button>
+              </div>
+            ))}
+          </div>
+          <div>
+            <button
+              type="button"
+              className="btn btn--secondary btn--small"
+              onClick={() => setRules((current) => [...current, WEB_RULE])}
+            >
+              Add rule
+            </button>
+          </div>
+        </section>
+
+        <section className="section">
+          <div className="section__head">
+            <h2>Profiles</h2>
+            <p className="faint">Each selected profile runs as an Ansible role on every server.</p>
+          </div>
+          <ProfileForm profiles={profiles} onChange={setSelection} />
+        </section>
+
+        {error && error.field !== "name" ? (
+          <div className="alert" role="alert">
+            {error.message}
+          </div>
         ) : null}
 
-        <fieldset>
-          <legend>Inbound rules</legend>
-          {rules.map((rule, index) => (
-            <div key={index}>
-              <label htmlFor={`rule-port-${index}`}>Port</label>
-              <input
-                id={`rule-port-${index}`}
-                type="number"
-                value={rule.port}
-                onChange={(event) => updateRule(index, { port: Number(event.target.value) })}
-              />
-              <label htmlFor={`rule-cidr-${index}`}>CIDR</label>
-              <input
-                id={`rule-cidr-${index}`}
-                value={rule.cidr}
-                onChange={(event) => updateRule(index, { cidr: event.target.value })}
-              />
-              <button
-                type="button"
-                onClick={() => setRules((current) => current.filter((_, i) => i !== index))}
-              >
-                Remove rule
-              </button>
-            </div>
-          ))}
-          <button type="button" onClick={() => setRules((current) => [...current, WEB_RULE])}>
-            Add rule
+        <div className="form-actions">
+          <button type="submit" className="btn btn--primary" disabled={submitting}>
+            Create group
           </button>
-        </fieldset>
-
-        <ProfileForm profiles={profiles} onChange={setSelection} />
-
-        {error && error.field !== "name" ? <p role="alert">{error.message}</p> : null}
-
-        <button type="submit" disabled={submitting}>
-          Create group
-        </button>
+          <Link className="btn btn--ghost" to="/">
+            Cancel
+          </Link>
+        </div>
       </form>
-    </main>
+    </div>
   );
 }
