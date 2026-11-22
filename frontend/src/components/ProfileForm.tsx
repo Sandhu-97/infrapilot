@@ -99,6 +99,8 @@ export default function ProfileForm({ profiles, initialValue = {}, onChange }: P
                 {Object.entries(profile.schema.properties).map(([key, property]) => {
                   const fieldId = `${profile.name}-${key}`;
                   const current = value[profile.name]?.[key];
+                  // list fields stay uncontrolled so a trailing comma survives typing
+                  const isList = property.type === "array";
 
                   return (
                     <div className="field" key={key}>
@@ -123,7 +125,8 @@ export default function ProfileForm({ profiles, initialValue = {}, onChange }: P
                           id={fieldId}
                           className="input"
                           type={property.type === "integer" ? "number" : "text"}
-                          value={String(current ?? "")}
+                          value={isList ? undefined : String(current ?? "")}
+                          defaultValue={isList ? String(current ?? "") : undefined}
                           onChange={(event) =>
                             setField(profile, key, property, event.target.value)
                           }

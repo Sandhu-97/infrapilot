@@ -17,6 +17,7 @@ const profiles: Profile[] = [
       type: "object",
       properties: {
         version: { type: "string", default: "3.12" },
+        pip_packages: { type: "array", default: [] },
       },
     },
   },
@@ -75,6 +76,23 @@ it("expands Python and Java settings only when selected", () => {
   expect(screen.getAllByLabelText("Version")).toHaveLength(1);
   fireEvent.click(screen.getByLabelText("java"));
   expect(screen.getAllByLabelText("Version")).toHaveLength(2);
+});
+
+it("keeps commas while typing a list field", () => {
+  const onChange = vi.fn();
+  render(<ProfileForm profiles={profiles} onChange={onChange} />);
+
+  fireEvent.click(screen.getByLabelText("python"));
+  const input = screen.getByLabelText("Pip packages") as HTMLInputElement;
+
+  fireEvent.change(input, { target: { value: "requests," } });
+  expect(input.value).toBe("requests,");
+
+  fireEvent.change(input, { target: { value: "requests, flask" } });
+  expect(input.value).toBe("requests, flask");
+  expect(onChange).toHaveBeenLastCalledWith({
+    python: { version: "3.12", pip_packages: ["requests", "flask"] },
+  });
 });
 
 it("reports the selected profile without parameters", () => {
