@@ -198,6 +198,9 @@ def test_rerun_records_a_new_result_for_every_instance(app, client):
         app, client, terraform, FakeAnsible(codes={"i-0002": 2})
     )
 
+    response = client.post(f"/api/groups/{created['id']}/rerun")
+    assert response.status_code == 202
+
     rerun_group(
         app.state.session_factory,
         app.state.settings,

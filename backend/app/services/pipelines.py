@@ -1,4 +1,3 @@
-import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -36,15 +35,7 @@ def _job(session: Session, group_id: str, job_type: str) -> Job:
         .order_by(Job.created_at.desc())
     )
     if job is None:
-        job = Job(
-            id=str(uuid.uuid4()),
-            group_id=group_id,
-            type=job_type,
-            status="queued",
-            created_at=_now(),
-        )
-        session.add(job)
-        session.commit()
+        raise RuntimeError(f"{job_type} job must be created before starting the pipeline")
     return job
 
 

@@ -3,7 +3,9 @@ from tests.test_groups_api import payload
 from tests.test_pipelines import FakeTerraform
 
 
-def destroy(app, group_id, terraform):
+def destroy(app, client, group_id, terraform):
+    response = client.post(f"/api/groups/{group_id}/destroy", json={"name": "lab"})
+    assert response.status_code == 202
     destroy_group(
         app.state.session_factory,
         app.state.settings,
@@ -47,7 +49,7 @@ def test_destroy_applies_and_marks_the_group_gone(app, client):
     app.state.finish_jobs("succeeded")
     terraform = FakeTerraform()
 
-    destroy(app, created["id"], terraform)
+    destroy(app, client, created["id"], terraform)
 
     job = client.get(f"/api/jobs/{client.get('/api/jobs').json()[0]['id']}").json()
     assert job["status"] == "succeeded"
@@ -71,7 +73,7 @@ def test_a_failed_destroy_leaves_the_group_destroyable_again(app, client):
     app.state.finish_jobs("succeeded")
     terraform = FakeTerraform(fail_on="apply")
 
-    destroy(app, created["id"], terraform)
+    destroy(app, client, created["id"], terraform)
 
     jobs = client.get("/api/jobs").json()
     assert jobs[0]["status"] == "failed"
