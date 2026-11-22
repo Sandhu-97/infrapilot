@@ -69,8 +69,6 @@ export type JobSummary = {
   finished_at: string | null;
 };
 
-export type JobDetail = JobSummary;
-
 export class ApiError extends Error {
   field?: string;
   jobId?: string;
@@ -125,12 +123,12 @@ export function getJobs(): Promise<JobSummary[]> {
   return request<JobSummary[]>("/api/jobs");
 }
 
-export function getJob(id: string): Promise<JobDetail> {
-  return request<JobDetail>(`/api/jobs/${id}`);
+export function getJob(id: string): Promise<JobSummary> {
+  return request<JobSummary>(`/api/jobs/${id}`);
 }
 
-function post(path: string, body?: unknown): Promise<{ job_id: string }> {
-  return request<{ job_id: string }>(path, {
+function post<T>(path: string, body?: unknown): Promise<T> {
+  return request<T>(path, {
     method: "POST",
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -138,11 +136,11 @@ function post(path: string, body?: unknown): Promise<{ job_id: string }> {
 }
 
 export function rerunGroup(id: string): Promise<{ job_id: string }> {
-  return post(`/api/groups/${id}/rerun`);
+  return post<{ job_id: string }>(`/api/groups/${id}/rerun`);
 }
 
 export function destroyGroup(id: string, name: string): Promise<{ job_id: string }> {
-  return post(`/api/groups/${id}/destroy`, { name });
+  return post<{ job_id: string }>(`/api/groups/${id}/destroy`, { name });
 }
 
 export function refreshGroup(id: string): Promise<GroupDetail> {
@@ -150,9 +148,5 @@ export function refreshGroup(id: string): Promise<GroupDetail> {
 }
 
 export function createGroup(body: CreateGroupBody): Promise<{ id: string; job_id: string }> {
-  return request<{ id: string; job_id: string }>("/api/groups", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  return post<{ id: string; job_id: string }>("/api/groups", body);
 }

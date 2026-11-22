@@ -89,7 +89,7 @@ def _terraform(settings: Settings, group_id: str, factory=None):
             variables_file=state_path.parent / "infrapilot.tfvars.json",
         )
 
-    return factory(Path(settings.terraform_dir) / "root"), state_path
+    return factory(Path(settings.terraform_dir)), state_path
 
 
 def provision_group(

@@ -1,3 +1,7 @@
+provider "aws" {
+  region = var.region
+}
+
 locals {
   short_id = substr(replace(var.group_id, "-", ""), 0, 8)
 }

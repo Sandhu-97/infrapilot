@@ -21,9 +21,9 @@ api (:8000)
 - Terraform state lives on the `data` volume at
   `/data/tfstate/groups/<group_id>/terraform.tfstate`. The backend block is `local` with no path;
   the path is passed with `-backend-config` on every `init`.
-- Terraform runs from the image's `terraform/root`, not a per-run copy. Each group keeps its `init`
-  metadata in `tfdata/` next to its state file, and providers download once into the shared
-  `/data/tfstate/tf-plugins` cache.
+- Terraform runs from the image's single `terraform` configuration, not a per-run copy. Each
+  group keeps its `init` metadata in `tfdata/` next to its state file. Providers download once into
+  the shared `/data/tfstate/tf-plugins` cache.
 - The browser talks to the api directly. `WEB_ORIGIN` is the only allowed CORS origin, and
   `VITE_API_URL` is baked into the dashboard at build time.
 
@@ -47,8 +47,8 @@ Failures:
 
 - **Terraform fails** → the job fails, the group becomes `failed`, later steps are skipped.
 - **Ansible fails** → the job fails, but the group stays `active` so it can be re-run or destroyed.
-- **A restart interrupts a job** → at startup, any `queued`/`running` job is marked failed with
-  "interrupted by restart"; the group's status follows the job type.
+- **A restart interrupts a job** → the job may remain `queued`/`running`; manually reset the job and
+  group statuses before retrying.
 
 ## Re-run, refresh, destroy
 

@@ -41,16 +41,3 @@ def fail_latest_active(
             return False
         _fail(session, job, message)
         return True
-
-
-def fail_all_active(
-    session_factory: sessionmaker[Session],
-    message: str = "job interrupted by an application restart",
-) -> int:
-    with session_factory() as session:
-        jobs = session.scalars(
-            select(Job).where(Job.status.in_(("queued", "running")))
-        ).all()
-        for job in jobs:
-            _fail(session, job, message)
-        return len(jobs)

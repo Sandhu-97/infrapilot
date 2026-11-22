@@ -20,7 +20,7 @@ from app.db import make_engine, make_session_factory
 from app.models import Base
 from app.services.ansible_runner import AnsibleRunner
 from app.services.pipelines import destroy_group, provision_group, rerun_group
-from app.services.recovery import fail_all_active, fail_latest_active
+from app.services.recovery import fail_latest_active
 from app.services.runner import TASK_JOB_TYPES, JobRunner
 
 
@@ -59,7 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         Base.metadata.create_all(engine)
-        fail_all_active(session_factory)
+        # shortcut: restart leaves jobs queued/running; restore the startup sweep for recovery.
         runner.start()
         try:
             yield

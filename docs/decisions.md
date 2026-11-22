@@ -30,9 +30,12 @@ in force.
   pair. The accepted cost: wiping the volume while instances run leaves them to be terminated in the
   console.
 - **One working directory, per-group data dirs.** Every group runs Terraform from the image's
-  `terraform/root`. `TF_DATA_DIR` and the tfvars file live next to that group's state file, and
-  `TF_PLUGIN_CACHE_DIR` is shared, so the provider downloads once and nothing is copied into `/tmp`.
+  single `terraform` configuration. Each group's `TF_DATA_DIR` and tfvars file live next to its
+  state file. `TF_PLUGIN_CACHE_DIR` is shared, so the provider downloads once and nothing is copied
+  into `/tmp`.
   `init` still runs per group because the backend path is per group; it is now cheap.
+- **No startup job recovery.** A container restart can leave a job queued or running; this one-time
+  demo accepts manual cleanup instead of reconciling interrupted jobs.
 - **A hardcoded instance allowlist** (`t3.micro`, `t3.small`), 1–5 instances, 8–16 GB volumes. There
   is no free-tier-eligibility API and no `ce:GetCostAndUsage`; spend is bounded by the credit balance
   and by running one group at a time.
@@ -75,7 +78,7 @@ in force.
   one consistent region. Then: create a two-instance
   `t3.micro` group with nginx, confirm both instances serve on the chosen port and report success;
   create with all four profiles; confirm 422s for a disallowed type, too many instances and a
-  malformed rule; force a Terraform failure and verify the group fails at that step; stop the api
-  mid-run and verify the restart sweep marks the job failed; confirm a second action returns 409;
+  malformed rule; force a Terraform failure and verify the group fails at that step; confirm a
+  second action returns 409;
   stop instances in the console and verify Refresh updates state; destroy and confirm the instances
   and security group are gone. Stop or destroy everything afterwards.

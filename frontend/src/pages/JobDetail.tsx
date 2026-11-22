@@ -2,13 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import StatusPill from "../components/StatusPill";
-import { getJob, type JobDetail as JobDetailType } from "../lib/api";
+import { getJob, type JobSummary } from "../lib/api";
 
 const FINAL = ["succeeded", "failed"];
 
 export default function JobDetail({ pollMs = 2000 }: { pollMs?: number }) {
   const { id = "" } = useParams<{ id: string }>();
-  const [job, setJob] = useState<JobDetailType | null>(null);
+  const [job, setJob] = useState<JobSummary | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {

@@ -18,11 +18,11 @@ variables {
   inbound_rules  = [{ port = 22, cidr = "0.0.0.0/0" }, { port = 80, cidr = "0.0.0.0/0" }]
 }
 
-run "renders_one_group_with_two_tagged_instances" {
+run "renders_two_tagged_instances" {
   command = plan
 
   assert {
-    condition     = length(module.group.instance_ids) == 2
+    condition     = length(aws_instance.this) == 2
     error_message = "expected exactly two instances"
   }
 }
