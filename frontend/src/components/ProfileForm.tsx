@@ -84,16 +84,15 @@ export default function ProfileForm({ profiles, initialValue = {}, onChange }: P
 
         return (
           <fieldset key={profile.name}>
-            <legend>
-              <label className="checkline">
-                <input
-                  type="checkbox"
-                  checked={selected}
-                  onChange={(event) => toggle(profile, event)}
-                />
-                {profile.name}
-              </label>
-            </legend>
+            <legend className="sr-only">{profile.name}</legend>
+            <label className="checkline">
+              <input
+                type="checkbox"
+                checked={selected}
+                onChange={(event) => toggle(profile, event)}
+              />
+              {profile.name}
+            </label>
 
             {selected ? (
               <div className="form-grid">

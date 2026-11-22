@@ -12,6 +12,24 @@ const profiles: Profile[] = [
     },
   },
   {
+    name: "python",
+    schema: {
+      type: "object",
+      properties: {
+        version: { type: "string", default: "3.12" },
+      },
+    },
+  },
+  {
+    name: "java",
+    schema: {
+      type: "object",
+      properties: {
+        version: { type: "string", default: "21" },
+      },
+    },
+  },
+  {
     name: "docker",
     schema: {
       type: "object",
@@ -26,7 +44,15 @@ it("offers every profile as a toggle", () => {
   render(<ProfileForm profiles={profiles} onChange={() => {}} />);
 
   expect(screen.getByLabelText("nginx")).toBeTruthy();
+  expect(screen.getByLabelText("python")).toBeTruthy();
+  expect(screen.getByLabelText("java")).toBeTruthy();
   expect(screen.getByLabelText("docker")).toBeTruthy();
+});
+
+it("keeps each checkbox inside its profile box", () => {
+  render(<ProfileForm profiles={profiles} onChange={() => {}} />);
+
+  expect(screen.getByLabelText("nginx").closest("legend")).toBeNull();
 });
 
 it("shows no settings for nginx or docker when selected", () => {
@@ -39,6 +65,16 @@ it("shows no settings for nginx or docker when selected", () => {
   expect(screen.queryByLabelText("Server name")).toBeNull();
   expect(screen.queryByLabelText("Channel")).toBeNull();
   expect(screen.queryByLabelText("Default user")).toBeNull();
+});
+
+it("expands Python and Java settings only when selected", () => {
+  render(<ProfileForm profiles={profiles} onChange={() => {}} />);
+
+  expect(screen.queryByLabelText("Version")).toBeNull();
+  fireEvent.click(screen.getByLabelText("python"));
+  expect(screen.getAllByLabelText("Version")).toHaveLength(1);
+  fireEvent.click(screen.getByLabelText("java"));
+  expect(screen.getAllByLabelText("Version")).toHaveLength(2);
 });
 
 it("reports the selected profile without parameters", () => {

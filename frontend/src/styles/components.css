@@ -281,6 +281,8 @@
 }
 
 fieldset {
+  display: grid;
+  gap: var(--space-3);
   margin: 0;
   padding: var(--space-4);
   border: 1px solid var(--line);
