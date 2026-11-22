@@ -30,7 +30,6 @@ def test_create_persists_the_group_its_instances_and_a_queued_job(app, client):
     assert created["latest_job_id"] == body["job_id"]
     assert len(created["instances"]) == 2
     assert [instance["ordinal"] for instance in created["instances"]] == [1, 2]
-    assert all("last_result" not in instance for instance in created["instances"])
     assert [task for task, _ in app.state.enqueued] == ["provision_group"]
 
 

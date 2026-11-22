@@ -39,7 +39,7 @@ def validate_group(body) -> tuple[str, str] | None:
             return (f"profiles.{name}", "unknown profile")
 
         errors = sorted(
-            Draft202012Validator(profile.schema).iter_errors(params),
+            Draft202012Validator(profile).iter_errors(params),
             key=lambda error: list(error.path),
         )
         if errors:

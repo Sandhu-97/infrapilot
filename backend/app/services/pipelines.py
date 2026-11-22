@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.models import Group, Instance, Job
-from app.services.ansible_runner import AnsibleRunner
 from app.services.joblog import log_line
 from app.services.terraform_runner import TerraformRunner
 
@@ -39,11 +38,10 @@ def _log_output(session: Session, job: Job, text: str) -> None:
             log_line(session, job.id, line.rstrip())
 
 
-def _apply_profiles(session: Session, job: Job, ansible, instances, profiles, secrets) -> bool:
+def _apply_profiles(session: Session, job: Job, ansible, instances, profiles) -> bool:
     result = ansible.apply(
         {instance.ec2_instance_id: instance.public_ip for instance in instances},
         profiles,
-        secrets=secrets,
     )
     _log_output(session, job, result.stdout)
     _log_output(session, job, result.stderr)
@@ -66,9 +64,25 @@ def _variables(group: Group, settings: Settings) -> dict:
     }
 
 
-def _fail(session: Session, job: Job, group: Group, group_status: str) -> None:
-    log_line(session, job.id, "job failed")
-    job.status = "failed"
+def _start(session: Session, group_id: str, job_type: str):
+    group = session.get(Group, group_id)
+    job = _job(session, group_id, job_type)
+    job.status = "running"
+    session.commit()
+    return group, job
+
+
+def _finish(
+    session: Session,
+    job: Job,
+    group: Group,
+    *,
+    job_status: str,
+    group_status: str,
+    message: str,
+) -> None:
+    log_line(session, job.id, message)
+    job.status = job_status
     job.finished_at = _now()
     group.status = group_status
     session.commit()
@@ -98,17 +112,12 @@ def provision_group(
     group_id: str,
     *,
     terraform_factory=None,
-    ansible=None,
-    secrets=(),
+    ansible,
 ) -> None:
-    ansible = ansible or _default_ansible(settings)
     terraform, state_path = _terraform(settings, group_id, terraform_factory)
 
     with session_factory() as session:
-        group = session.get(Group, group_id)
-        job = _job(session, group_id, "provision")
-        job.status = "running"
-        session.commit()
+        group, job = _start(session, group_id, "provision")
         log_line(session, job.id, f"provisioning group {group.name}")
 
         variables = _variables(group, settings)
@@ -116,12 +125,16 @@ def provision_group(
         if not _step(
             session, job, "terraform init", lambda: terraform.init(state_path=str(state_path))
         ):
-            _fail(session, job, group, "failed")
+            _finish(
+                session, job, group, job_status="failed", group_status="failed", message="job failed"
+            )
             return
         if not _step(
             session, job, "terraform apply", lambda: terraform.apply(variables=variables)
         ):
-            _fail(session, job, group, "failed")
+            _finish(
+                session, job, group, job_status="failed", group_status="failed", message="job failed"
+            )
             return
 
         instances = session.scalars(
@@ -135,19 +148,22 @@ def provision_group(
         except TimeoutError as error:
             log_line(session, job.id, f"wait for SSH: failed: {error}")
             log_line(session, job.id, "ansible: skipped")
-            _fail(session, job, group, "active")
+            _finish(
+                session, job, group, job_status="failed", group_status="active", message="job failed"
+            )
             return
         log_line(session, job.id, "wait for SSH: succeeded")
 
-        succeeded = _apply_profiles(session, job, ansible, instances, group.profiles, secrets)
+        succeeded = _apply_profiles(session, job, ansible, instances, group.profiles)
 
-        log_line(
-            session, job.id, "provisioning complete" if succeeded else "ansible reported failures"
+        _finish(
+            session,
+            job,
+            group,
+            job_status="succeeded" if succeeded else "failed",
+            group_status="active",
+            message="provisioning complete" if succeeded else "ansible reported failures",
         )
-        job.status = "succeeded" if succeeded else "failed"
-        job.finished_at = _now()
-        group.status = "active"
-        session.commit()
 
 
 def rerun_group(
@@ -155,31 +171,30 @@ def rerun_group(
     settings: Settings,
     group_id: str,
     *,
-    ansible=None,
-    secrets=(),
+    ansible,
 ) -> None:
-    ansible = ansible or _default_ansible(settings)
-
     with session_factory() as session:
-        group = session.get(Group, group_id)
-        job = _job(session, group_id, "rerun")
-        job.status = "running"
-        session.commit()
+        group, job = _start(session, group_id, "rerun")
         log_line(session, job.id, f"re-running ansible for group {group.name}")
 
         instances = [instance for instance in group.instances if instance.ec2_instance_id]
         if not instances:
             log_line(session, job.id, "no provisioned instances to configure")
-            _fail(session, job, group, "active")
+            _finish(
+                session, job, group, job_status="failed", group_status="active", message="job failed"
+            )
             return
 
-        succeeded = _apply_profiles(session, job, ansible, instances, group.profiles, secrets)
+        succeeded = _apply_profiles(session, job, ansible, instances, group.profiles)
 
-        log_line(session, job.id, "re-run complete" if succeeded else "ansible reported failures")
-        job.status = "succeeded" if succeeded else "failed"
-        job.finished_at = _now()
-        group.status = "active"
-        session.commit()
+        _finish(
+            session,
+            job,
+            group,
+            job_status="succeeded" if succeeded else "failed",
+            group_status="active",
+            message="re-run complete" if succeeded else "ansible reported failures",
+        )
 
 
 def destroy_group(
@@ -192,11 +207,8 @@ def destroy_group(
     terraform, state_path = _terraform(settings, group_id, terraform_factory)
 
     with session_factory() as session:
-        group = session.get(Group, group_id)
-        job = _job(session, group_id, "destroy")
-        job.status = "running"
+        group, job = _start(session, group_id, "destroy")
         group.status = "destroying"
-        session.commit()
         log_line(session, job.id, f"destroying group {group.name}")
 
         variables = _variables(group, settings)
@@ -205,30 +217,29 @@ def destroy_group(
             session, job, "terraform init", lambda: terraform.init(state_path=str(state_path))
         ):
             log_line(session, job.id, "destroy failed; the group can be destroyed again")
-            _fail(session, job, group, "active")
+            _finish(
+                session, job, group, job_status="failed", group_status="active", message="job failed"
+            )
             return
         if not _step(
             session, job, "terraform apply", lambda: terraform.destroy(variables=variables)
         ):
             log_line(session, job.id, "destroy failed; the group can be destroyed again")
-            _fail(session, job, group, "active")
+            _finish(
+                session, job, group, job_status="failed", group_status="active", message="job failed"
+            )
             return
 
         for instance in group.instances:
             instance.state = "terminated"
-        group.status = "destroyed"
-        job.status = "succeeded"
-        job.finished_at = _now()
-        log_line(session, job.id, "group destroyed")
-        session.commit()
-
-
-def _default_ansible(settings: Settings) -> AnsibleRunner:
-    return AnsibleRunner(
-        playbook_dir=settings.ansible_playbook_dir,
-        private_key=settings.ssh_private_key,
-        user=settings.ssh_user,
-    )
+        _finish(
+            session,
+            job,
+            group,
+            job_status="succeeded",
+            group_status="destroyed",
+            message="group destroyed",
+        )
 
 
 def _step(session: Session, job: Job, name: str, call) -> bool:

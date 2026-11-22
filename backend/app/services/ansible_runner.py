@@ -11,13 +11,6 @@ SSH_COMMON_ARGS = (
 )
 
 
-def redact(text: str, secrets) -> str:
-    for secret in secrets:
-        if secret:
-            text = text.replace(secret, "***")
-    return text
-
-
 class AnsibleRunner:
     """Runs the playbook once against the group's instances."""
 
@@ -65,7 +58,7 @@ class AnsibleRunner:
                 raise TimeoutError(f"hosts never accepted SSH: {sorted(pending)}")
             self.sleep(self.poll_interval)
 
-    def apply(self, hosts_by_instance, profiles: dict, secrets=()):
+    def apply(self, hosts_by_instance, profiles: dict):
         missing_hosts = [
             str(instance_id or "unknown")
             for instance_id, host in hosts_by_instance.items()
@@ -97,8 +90,8 @@ class AnsibleRunner:
         return subprocess.CompletedProcess(
             args,
             result.returncode,
-            redact(result.stdout or "", secrets),
-            redact(result.stderr or "", secrets),
+            result.stdout or "",
+            result.stderr or "",
         )
 
     def _ssh_probe(self, host):

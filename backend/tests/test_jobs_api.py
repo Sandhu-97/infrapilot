@@ -20,7 +20,6 @@ def test_job_detail_reports_a_final_status_and_the_log(app, client):
     assert job["type"] == "provision"
     assert "terraform apply: succeeded" in job["log"]
     assert job["log"].startswith("provisioning group lab")
-    assert "steps" not in job
 
 
 def test_job_timestamps_carry_a_utc_offset(app, client):

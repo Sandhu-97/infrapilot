@@ -59,6 +59,15 @@ def _active_job(session: Session, group_id: str) -> Job | None:
     )
 
 
+def _require_idle(session: Session, group_id: str) -> None:
+    active = _active_job(session, group_id)
+    if active is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"job_id": active.id, "message": "the group already has an active job"},
+        )
+
+
 @router.post("/groups", status_code=status.HTTP_201_CREATED)
 def create_group(
     body: GroupCreate, request: Request, session: Session = Depends(get_session)
@@ -133,13 +142,7 @@ def rerun_group(
     group_id: str, request: Request, session: Session = Depends(get_session)
 ) -> dict:
     _get_group(session, group_id)
-
-    active = _active_job(session, group_id)
-    if active is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={"job_id": active.id, "message": "the group already has an active job"},
-        )
+    _require_idle(session, group_id)
 
     job = Job(
         id=str(uuid.uuid4()),
@@ -168,12 +171,7 @@ def destroy_group(
     if body.name != group.name:
         raise _invalid("name", "the typed name does not match the group name")
 
-    active = _active_job(session, group_id)
-    if active is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={"job_id": active.id, "message": "the group already has an active job"},
-        )
+    _require_idle(session, group_id)
 
     group.status = "destroying"
     job = Job(

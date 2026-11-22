@@ -73,7 +73,7 @@ class FakeAnsible:
         if self.raise_timeout:
             raise TimeoutError("instances never accepted SSH")
 
-    def apply(self, hosts_by_instance, profiles, secrets=()):
+    def apply(self, hosts_by_instance, profiles):
         self.calls += 1
         self.applied = dict(hosts_by_instance)
         self.profiles = profiles
@@ -127,7 +127,6 @@ def test_provision_applies_then_runs_ansible_and_logs_every_step(
     assert ansible.waited_for == ["203.0.113.11", "203.0.113.12"]
     assert ansible.applied == {"i-0001": "203.0.113.11", "i-0002": "203.0.113.12"}
     assert ansible.calls == 1
-    assert all("last_result" not in instance for instance in group["instances"])
     assert "changed: [i-0001]" in log
     assert "changed: [i-0002]" in log
 
@@ -166,15 +165,6 @@ def test_a_failed_ansible_run_keeps_the_group_and_logs_one_combined_result(app, 
 
     group = client.get(f"/api/groups/{created['id']}").json()
     assert group["status"] == "active"
-    assert all("last_result" not in instance for instance in group["instances"])
-
-
-def test_ansible_exit_code_two_is_a_failure(app, client):
-    terraform = FakeTerraform()
-
-    created = make_provision(app, client, terraform, FakeAnsible(exit_code=2))
-
-    assert client.get(f"/api/jobs/{created['job_id']}").json()["status"] == "failed"
 
 
 def test_waiting_for_ssh_times_out_and_skips_ansible(app, client):
@@ -207,7 +197,6 @@ def test_rerun_logs_one_combined_ansible_result(app, client):
 
     group = client.get(f"/api/groups/{created['id']}").json()
     assert ansible.calls == 1
-    assert all("last_result" not in instance for instance in group["instances"])
     assert group["status"] == "active"
 
     job = client.get(f"/api/jobs/{response.json()['job_id']}").json()

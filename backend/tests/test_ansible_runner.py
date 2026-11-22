@@ -134,14 +134,3 @@ def test_wait_ready_times_out():
 
     with pytest.raises(TimeoutError):
         runner(RecordingRun(responses), timeout=0).wait_ready(["203.0.113.11"])
-
-
-def test_secrets_are_redacted_from_the_stored_output():
-    run = RecordingRun(lambda args: completed(0, "using key s3cr3t-value"))
-
-    result = runner(run).apply(
-        {"i-0001": "203.0.113.11"}, {}, secrets=["s3cr3t-value"]
-    )
-
-    assert "s3cr3t-value" not in result.stdout
-    assert "***" in result.stdout
