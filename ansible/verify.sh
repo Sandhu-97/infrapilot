@@ -31,22 +31,16 @@ echo "== converge nginx in this container =="
 printf 'localhost ansible_connection=local ansible_become=false ansible_python_interpreter=/usr/bin/python3\n' > /tmp/inventory
 if ansible-playbook -i /tmp/inventory "$ROOT/site.yml" \
   -e ansible_become=false \
-  -e '{"profiles":{"nginx":{"listen_port":8081,"server_name":"infrapilot.test"}}}'; then
+  -e '{"profiles":{"nginx":{}}}'; then
   echo "ok: converge"
 else
   fail "converge"
 fi
 
-if grep -q 'listen 8081;' /etc/nginx/conf.d/infrapilot.conf 2>/dev/null; then
-  echo "ok: listen port rendered"
+if python3 -c 'from urllib.request import urlopen; assert b"Welcome to nginx!" in urlopen("http://127.0.0.1").read()'; then
+  echo "ok: nginx default page is served on port 80"
 else
-  fail "nginx config does not listen on 8081"
-fi
-
-if grep -q 'server_name infrapilot.test;' /etc/nginx/conf.d/infrapilot.conf 2>/dev/null; then
-  echo "ok: server name rendered"
-else
-  fail "nginx config does not carry the server name"
+  fail "nginx default page is not served on port 80"
 fi
 
 echo "== summary =="

@@ -48,16 +48,4 @@ def validate_group(body) -> tuple[str, str] | None:
             field = f"profiles.{name}.{suffix}" if suffix else f"profiles.{name}"
             return (field, error.message)
 
-    open_ports = {rule.port for rule in body.inbound_rules}
-    for name, params in body.profiles.items():
-        listen_port = PROFILES[name].schema.get("properties", {}).get("listen_port")
-        if listen_port is None:
-            continue
-        port = params.get("listen_port", listen_port.get("default"))
-        if port not in open_ports:
-            return (
-                "inbound_rules",
-                f"no inbound rule opens port {port}, which profile {name} needs",
-            )
-
     return None

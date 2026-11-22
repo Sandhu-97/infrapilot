@@ -22,7 +22,7 @@ function group(overrides: Record<string, unknown> = {}) {
     instance_type: "t3.micro",
     volume_gb: 8,
     inbound_rules: [{ port: 80, cidr: "0.0.0.0/0" }],
-    profiles: { nginx: { listen_port: 80, server_name: "lab.local" } },
+    profiles: { nginx: {} },
     instances: [
       {
         id: "i1",

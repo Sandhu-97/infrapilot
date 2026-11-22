@@ -23,10 +23,7 @@ const profiles = [
     name: "nginx",
     schema: {
       type: "object",
-      properties: {
-        listen_port: { type: "integer", minimum: 1, maximum: 65535, default: 80 },
-        server_name: { type: "string", default: "infrapilot.local" },
-      },
+      properties: {},
     },
   },
 ];
@@ -87,7 +84,7 @@ it("posts the whole form, including the profile parameters", async () => {
       { port: 22, cidr: "0.0.0.0/0" },
       { port: 80, cidr: "0.0.0.0/0" },
     ],
-    profiles: { nginx: { listen_port: 80, server_name: "infrapilot.local" } },
+    profiles: { nginx: {} },
   });
 });
 

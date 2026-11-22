@@ -29,8 +29,8 @@ api (:8000)
 
 ## A provision run
 
-1. `POST /api/groups` validates the request (allowlist, counts, volume, CIDR, JSON Schema per
-   profile, and that each selected profile's port has a matching inbound rule — a 422 if not),
+1. `POST /api/groups` validates the request (allowlist, counts, volume, CIDR and JSON Schema per
+   profile),
    writes the group, its instance rows and a `queued` job, and enqueues `provision_group`.
 2. The runner picks the job up. The job log is one text column, appended line by line.
 3. Terraform: `init`, then `apply -auto-approve`. Apply plans internally and prints that plan into
@@ -65,19 +65,17 @@ that job's id, which the UI links to.
 
 ## Profiles
 
-The catalog lives in `backend/app/services/profiles.py`. Each entry has a name and a JSON Schema; a
-profile that listens declares a `listen_port` property there, which is also the port the API checks
-against the inbound rules. The dashboard renders the form from that schema, so adding a profile needs
-no frontend change.
+The catalog lives in `backend/app/services/profiles.py`. Each entry has a name and a JSON Schema; the
+dashboard renders profile settings from that schema. nginx has no settings and uses the package's
+default site on port 80. Inbound rules are edited separately and are not inferred from selected
+profiles.
 
 Ansible's rule applies: **exit 0 is success, anything else is failure.**
 
-Adding a profile is three edits:
+Adding a profile is two edits:
 
-1. `ansible/roles/<name>/` with `tasks/main.yml` and prefixed defaults (`<name>_*`).
-2. A dispatch block in `ansible/site.yml` mapping the API's parameter names to those variables.
-3. An entry in `PROFILES` with a matching schema, and a `listen_port` property if the role serves on
-   a port.
+1. Add a conditional task block to `ansible/site.yml`.
+2. Add an entry to `PROFILES` with a matching JSON Schema.
 
 ## Why it is this small
 

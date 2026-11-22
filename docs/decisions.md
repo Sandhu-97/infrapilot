@@ -56,9 +56,9 @@ in force.
 ## Domain rules
 
 - **A group name is required, unique, and is the destroy confirmation token.**
-- **Ports must be reachable where a profile listens.** nginx declares a `listen_port`, so creating a
-  group whose port has no matching inbound rule returns 422 pointing at the rule rows, rather than
-  warning. python, java and docker only install software, so they declare no port and need no rule.
+- **Inbound rules are independent of profiles.** The form seeds SSH (22) and HTTP (80), but users
+  control the rules separately; selecting nginx does not require port 80 to be open. nginx uses the
+  package's default site on port 80.
 - **Profiles are fixed at creation.** A different set means a new group.
 - **Failure semantics:** a Terraform failure fails the group; an Ansible failure keeps it `active`
   with per-instance results, so it can be re-run or destroyed.

@@ -9,8 +9,8 @@ one `ansible-playbook` per instance and keeps each instance's exit code and outp
 ## What it does
 
 - **Terraform**: applies with `-auto-approve`; the plan it is about to execute appears in the job log.
-- **Ansible**: four roles (`nginx`, `python`, `java`, `docker`); parameters are validated per
-  profile against JSON Schema and passed as extra vars.
+- **Ansible**: one playbook handles the four profiles (`nginx`, `python`, `java`, `docker`).
+  Parameters are validated per profile against JSON Schema and passed as extra vars.
 - **Per-instance results**: exit code and output for every run, plus a re-run action.
 - **Destroy**: typed group-name confirmation, then `terraform apply -destroy`.
 - **Refresh**: re-reads instance state and public IPs from EC2 without creating a job.

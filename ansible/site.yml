@@ -1,37 +1,69 @@
 ---
-- name: Apply the selected InfraPilot profiles
+- name: Apply the selected profiles
   hosts: all
   become: true
   gather_facts: true
 
   tasks:
-    - name: Configure nginx
-      ansible.builtin.include_role:
+    - name: Install nginx
+      ansible.builtin.apt:
         name: nginx
-      vars:
-        nginx_listen_port: "{{ profiles.nginx.listen_port | default(80) }}"
-        nginx_server_name: "{{ profiles.nginx.server_name | default(inventory_hostname) }}"
+        state: present
+        update_cache: true
+      when: profiles.nginx is defined
+
+    - name: Make sure nginx is running
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
       when: profiles.nginx is defined
 
     - name: Install Python
-      ansible.builtin.include_role:
-        name: python
-      vars:
-        python_version: "{{ profiles.python.version | default('3.12') }}"
-        python_pip_packages: "{{ profiles.python.pip_packages | default([]) }}"
+      ansible.builtin.apt:
+        name: "python{{ profiles.python.version | default('3.12') }}"
+        state: present
+        update_cache: true
+      when: profiles.python is defined
+
+    - name: Install pip
+      ansible.builtin.apt:
+        name: python3-pip
+        state: present
+      when: profiles.python is defined
+
+    - name: Install requested pip packages
+      ansible.builtin.pip:
+        name: "{{ item }}"
+        state: present
+        executable: pip3
+      loop: "{{ profiles.python.pip_packages | default([]) }}"
       when: profiles.python is defined
 
     - name: Install Java
-      ansible.builtin.include_role:
-        name: java
-      vars:
-        java_version: "{{ profiles.java.version | default('21') }}"
+      ansible.builtin.apt:
+        name: "openjdk-{{ profiles.java.version | default('21') }}-jdk"
+        state: present
+        update_cache: true
       when: profiles.java is defined
 
     - name: Install Docker
-      ansible.builtin.include_role:
+      ansible.builtin.apt:
+        name: docker.io
+        state: present
+        update_cache: true
+      when: profiles.docker is defined
+
+    - name: Make sure the docker service is running
+      ansible.builtin.service:
         name: docker
-      vars:
-        docker_channel: "{{ profiles.docker.channel | default('stable') }}"
-        docker_default_user: "{{ profiles.docker.default_user | default('ubuntu') }}"
+        state: started
+        enabled: true
+      when: profiles.docker is defined
+
+    - name: Add the default user to the docker group
+      ansible.builtin.user:
+        name: ubuntu
+        groups: docker
+        append: true
       when: profiles.docker is defined

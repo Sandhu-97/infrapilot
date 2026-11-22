@@ -12,15 +12,7 @@ PROFILES: dict[str, Profile] = {
         name="nginx",
         schema={
             "type": "object",
-            "properties": {
-                "listen_port": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 65535,
-                    "default": 80,
-                },
-                "server_name": {"type": "string", "default": "infrapilot.local"},
-            },
+            "properties": {},
             "additionalProperties": False,
         },
     ),
@@ -53,10 +45,7 @@ PROFILES: dict[str, Profile] = {
         name="docker",
         schema={
             "type": "object",
-            "properties": {
-                "channel": {"type": "string", "enum": ["stable", "test"], "default": "stable"},
-                "default_user": {"type": "string", "default": "ubuntu"},
-            },
+            "properties": {},
             "additionalProperties": False,
         },
     ),

@@ -97,12 +97,6 @@ export default function ProfileForm({ profiles, initialValue = {}, onChange }: P
 
             {selected ? (
               <div className="form-grid">
-                {profile.schema.properties.listen_port ? (
-                  <p className="field__hint">
-                    Default port {String(profile.schema.properties.listen_port.default)}. Its port
-                    must be open in the rules above.
-                  </p>
-                ) : null}
                 {Object.entries(profile.schema.properties).map(([key, property]) => {
                   const fieldId = `${profile.name}-${key}`;
                   const current = value[profile.name]?.[key];

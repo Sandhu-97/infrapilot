@@ -49,11 +49,11 @@ def test_apply_runs_one_playbook_per_instance():
 def test_apply_passes_the_profiles_as_extra_vars():
     run = RecordingRun()
 
-    runner(run).apply({"i-0001": "203.0.113.11"}, {"nginx": {"listen_port": 8081}})
+    runner(run).apply({"i-0001": "203.0.113.11"}, {"nginx": {}})
 
     args = run.calls[0]
     extra = args[args.index("--extra-vars") + 1]
-    assert json.loads(extra) == {"profiles": {"nginx": {"listen_port": 8081}}}
+    assert json.loads(extra) == {"profiles": {"nginx": {}}}
 
 
 def test_zero_is_the_only_success():

@@ -8,7 +8,7 @@ BASE = {
     "instance_count": 2,
     "volume_gb": 8,
     "inbound_rules": [{"port": 80, "cidr": "0.0.0.0/0"}],
-    "profiles": {"nginx": {"listen_port": 80, "server_name": "lab.local"}},
+    "profiles": {"nginx": {}},
 }
 
 
@@ -53,10 +53,7 @@ def test_group_name_must_be_unique(client):
         ({"inbound_rules": [{"port": 70000, "cidr": "0.0.0.0/0"}]}, "inbound_rules.0.port"),
         ({"inbound_rules": [{"port": 80, "cidr": "not-a-cidr"}]}, "inbound_rules.0.cidr"),
         ({"profiles": {"mysql": {}}}, "profiles.mysql"),
-        (
-            {"profiles": {"nginx": {"listen_port": 70000, "server_name": "x"}}},
-            "profiles.nginx.listen_port",
-        ),
+        ({"profiles": {"nginx": {"listen_port": 80}}}, "profiles.nginx"),
         ({"name": ""}, "name"),
     ],
 )
@@ -67,20 +64,19 @@ def test_invalid_input_names_the_offending_field(client, overrides, field):
     assert response.json()["detail"]["field"] == field
 
 
-def test_a_selected_profile_port_must_be_reachable_through_a_rule(client):
+def test_nginx_does_not_require_an_inbound_rule(client):
     response = client.post(
         "/api/groups",
         json=payload(
             inbound_rules=[{"port": 22, "cidr": "0.0.0.0/0"}],
-            profiles={"nginx": {"listen_port": 8080, "server_name": "x"}},
+            profiles={"nginx": {}},
         ),
     )
 
-    assert response.status_code == 422
-    assert response.json()["detail"]["field"] == "inbound_rules"
+    assert response.status_code == 201
 
 
-def test_profiles_that_do_not_listen_need_no_open_port(client):
+def test_profiles_do_not_require_an_inbound_service_port(client):
     response = client.post(
         "/api/groups",
         json=payload(

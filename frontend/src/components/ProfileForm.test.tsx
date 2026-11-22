@@ -8,20 +8,14 @@ const profiles: Profile[] = [
     name: "nginx",
     schema: {
       type: "object",
-      properties: {
-        listen_port: { type: "integer", minimum: 1, maximum: 65535, default: 80 },
-        server_name: { type: "string", default: "infrapilot.local" },
-      },
+      properties: {},
     },
   },
   {
     name: "docker",
     schema: {
       type: "object",
-      properties: {
-        channel: { type: "string", enum: ["stable", "test"], default: "stable" },
-        default_user: { type: "string", default: "ubuntu" },
-      },
+      properties: {},
     },
   },
 ];
@@ -35,37 +29,34 @@ it("offers every profile as a toggle", () => {
   expect(screen.getByLabelText("docker")).toBeTruthy();
 });
 
-it("shows the schema fields with their defaults when a profile is selected", () => {
+it("shows no settings for nginx or docker when selected", () => {
   render(<ProfileForm profiles={profiles} onChange={() => {}} />);
 
   fireEvent.click(screen.getByLabelText("nginx"));
-
-  const port = screen.getByLabelText("Listen port") as HTMLInputElement;
-  expect(port.value).toBe("80");
-  expect(screen.getByLabelText("Server name")).toBeTruthy();
-  expect(screen.getByText(/default port 80/i)).toBeTruthy();
-});
-
-it("renders an enum as a select with the schema's options", () => {
-  render(<ProfileForm profiles={profiles} onChange={() => {}} />);
-
   fireEvent.click(screen.getByLabelText("docker"));
 
-  const channel = screen.getByLabelText("Channel") as HTMLSelectElement;
-  expect(Array.from(channel.options).map((option) => option.value)).toEqual(["stable", "test"]);
-  expect(screen.queryByText(/default port/i)).toBeNull();
+  expect(screen.queryByLabelText("Listen port")).toBeNull();
+  expect(screen.queryByLabelText("Server name")).toBeNull();
+  expect(screen.queryByLabelText("Channel")).toBeNull();
+  expect(screen.queryByLabelText("Default user")).toBeNull();
 });
 
-it("reports the selected profiles and edited values", () => {
+it("reports the selected profile without parameters", () => {
   const onChange = vi.fn();
   render(<ProfileForm profiles={profiles} onChange={onChange} />);
 
   fireEvent.click(screen.getByLabelText("nginx"));
-  fireEvent.change(screen.getByLabelText("Listen port"), { target: { value: "8081" } });
 
-  expect(onChange).toHaveBeenLastCalledWith({
-    nginx: { listen_port: 8081, server_name: "infrapilot.local" },
-  });
+  expect(onChange).toHaveBeenLastCalledWith({ nginx: {} });
+});
+
+it("reports Docker without configurable parameters", () => {
+  const onChange = vi.fn();
+  render(<ProfileForm profiles={profiles} onChange={onChange} />);
+
+  fireEvent.click(screen.getByLabelText("docker"));
+
+  expect(onChange).toHaveBeenLastCalledWith({ docker: {} });
 });
 
 it("drops a profile's parameters when it is deselected", () => {
@@ -73,7 +64,7 @@ it("drops a profile's parameters when it is deselected", () => {
   render(
     <ProfileForm
       profiles={profiles}
-      initialValue={{ nginx: { listen_port: 8081, server_name: "infrapilot.local" } }}
+      initialValue={{ nginx: {} }}
       onChange={onChange}
     />,
   );
