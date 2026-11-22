@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api import as_utc
 from app.db import get_session
 from app.models import Job
 
@@ -15,8 +16,8 @@ def _job_dict(job: Job) -> dict:
         "type": job.type,
         "status": job.status,
         "log": job.log,
-        "created_at": job.created_at,
-        "finished_at": job.finished_at,
+        "created_at": as_utc(job.created_at),
+        "finished_at": as_utc(job.finished_at),
     }
 
 

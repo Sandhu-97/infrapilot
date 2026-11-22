@@ -17,7 +17,6 @@ export type SchemaProperty = {
 
 export type Profile = {
   name: string;
-  default_port: number;
   schema: { type: string; properties: Record<string, SchemaProperty> };
 };
 

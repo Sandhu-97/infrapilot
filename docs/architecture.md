@@ -62,9 +62,10 @@ that job's id, which the UI links to.
 
 ## Profiles
 
-The catalog lives in `backend/app/services/profiles.py`. Each entry has a name, a default port and a
-JSON Schema; the dashboard renders the form from that schema, so adding a profile needs no frontend
-change.
+The catalog lives in `backend/app/services/profiles.py`. Each entry has a name and a JSON Schema; a
+profile that listens declares a `listen_port` property there, which is also the port the API checks
+against the inbound rules. The dashboard renders the form from that schema, so adding a profile needs
+no frontend change.
 
 Ansible's rule applies: **exit 0 is success, anything else is failure.**
 
@@ -72,7 +73,8 @@ Adding a profile is three edits:
 
 1. `ansible/roles/<name>/` with `tasks/main.yml` and prefixed defaults (`<name>_*`).
 2. A dispatch block in `ansible/site.yml` mapping the API's parameter names to those variables.
-3. An entry in `PROFILES` with a matching schema and default port.
+3. An entry in `PROFILES` with a matching schema, and a `listen_port` property if the role serves on
+   a port.
 
 ## Why it is this small
 

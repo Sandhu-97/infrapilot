@@ -50,9 +50,10 @@ def validate_group(body) -> tuple[str, str] | None:
 
     open_ports = {rule.port for rule in body.inbound_rules}
     for name, params in body.profiles.items():
-        port = PROFILES[name].default_port
-        if isinstance(params, dict) and params.get("listen_port") is not None:
-            port = params["listen_port"]
+        listen_port = PROFILES[name].schema.get("properties", {}).get("listen_port")
+        if listen_port is None:
+            continue
+        port = params.get("listen_port", listen_port.get("default"))
         if port not in open_ports:
             return (
                 "inbound_rules",

@@ -1,3 +1,5 @@
+from datetime import datetime
+
 import pytest
 
 BASE = {
@@ -76,6 +78,26 @@ def test_a_selected_profile_port_must_be_reachable_through_a_rule(client):
 
     assert response.status_code == 422
     assert response.json()["detail"]["field"] == "inbound_rules"
+
+
+def test_profiles_that_do_not_listen_need_no_open_port(client):
+    response = client.post(
+        "/api/groups",
+        json=payload(
+            inbound_rules=[{"port": 22, "cidr": "0.0.0.0/0"}],
+            profiles={"python": {}, "java": {}, "docker": {}},
+        ),
+    )
+
+    assert response.status_code == 201
+
+
+def test_group_timestamps_carry_a_utc_offset(client):
+    client.post("/api/groups", json=payload())
+
+    created = client.get("/api/groups").json()[0]
+
+    assert datetime.fromisoformat(created["created_at"]).tzinfo is not None
 
 
 def test_listing_groups_reports_status_and_instance_count(client):

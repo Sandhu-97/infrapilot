@@ -168,7 +168,8 @@ export default function NewGroup() {
           <div className="section__head">
             <h2>Inbound rules</h2>
             <p className="faint">
-              Port 22 is how Ansible reaches the server. Every selected profile needs its port open.
+              Port 22 is how Ansible reaches the server. Any profile that listens needs its port
+              open.
             </p>
           </div>
           <div className="stack">

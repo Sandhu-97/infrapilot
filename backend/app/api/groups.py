@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from app.api import as_utc
 from app.db import get_session
 from app.models import Group, Instance, Job
 from app.schemas import DestroyRequest, GroupCreate
@@ -47,7 +48,7 @@ def _group_summary(group: Group) -> dict:
         "name": group.name,
         "status": group.status,
         "instance_count": group.instance_count,
-        "created_at": group.created_at,
+        "created_at": as_utc(group.created_at),
     }
 
 

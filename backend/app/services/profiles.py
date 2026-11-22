@@ -4,14 +4,12 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Profile:
     name: str
-    default_port: int
     schema: dict
 
 
 PROFILES: dict[str, Profile] = {
     "nginx": Profile(
         name="nginx",
-        default_port=80,
         schema={
             "type": "object",
             "properties": {
@@ -28,7 +26,6 @@ PROFILES: dict[str, Profile] = {
     ),
     "python": Profile(
         name="python",
-        default_port=8000,
         schema={
             "type": "object",
             "properties": {
@@ -44,7 +41,6 @@ PROFILES: dict[str, Profile] = {
     ),
     "java": Profile(
         name="java",
-        default_port=8080,
         schema={
             "type": "object",
             "properties": {
@@ -55,7 +51,6 @@ PROFILES: dict[str, Profile] = {
     ),
     "docker": Profile(
         name="docker",
-        default_port=2375,
         schema={
             "type": "object",
             "properties": {
@@ -70,6 +65,6 @@ PROFILES: dict[str, Profile] = {
 
 def catalog() -> list[dict]:
     return [
-        {"name": profile.name, "default_port": profile.default_port, "schema": profile.schema}
+        {"name": profile.name, "schema": profile.schema}
         for profile in PROFILES.values()
     ]

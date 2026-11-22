@@ -21,7 +21,6 @@ const config = {
 const profiles = [
   {
     name: "nginx",
-    default_port: 80,
     schema: {
       type: "object",
       properties: {

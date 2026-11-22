@@ -6,7 +6,6 @@ import ProfileForm, { type Profile } from "./ProfileForm";
 const profiles: Profile[] = [
   {
     name: "nginx",
-    default_port: 80,
     schema: {
       type: "object",
       properties: {
@@ -17,7 +16,6 @@ const profiles: Profile[] = [
   },
   {
     name: "docker",
-    default_port: 2375,
     schema: {
       type: "object",
       properties: {
@@ -55,6 +53,7 @@ it("renders an enum as a select with the schema's options", () => {
 
   const channel = screen.getByLabelText("Channel") as HTMLSelectElement;
   expect(Array.from(channel.options).map((option) => option.value)).toEqual(["stable", "test"]);
+  expect(screen.queryByText(/default port/i)).toBeNull();
 });
 
 it("reports the selected profiles and edited values", () => {
