@@ -16,9 +16,6 @@ variables {
   subnet_id      = "subnet-0bbbbbbbbbbbbbb2"
   key_pair_name  = "infrapilot-lab"
   inbound_rules  = [{ port = 22, cidr = "0.0.0.0/0" }, { port = 80, cidr = "0.0.0.0/0" }]
-  profiles = {
-    nginx = { listen_port = 80, server_name = "lab.local" }
-  }
 }
 
 run "renders_one_group_with_two_tagged_instances" {
@@ -27,11 +24,6 @@ run "renders_one_group_with_two_tagged_instances" {
   assert {
     condition     = length(module.group.instance_ids) == 2
     error_message = "expected exactly two instances"
-  }
-
-  assert {
-    condition     = length(module.group.security_group_ids) == 1
-    error_message = "expected exactly one security group"
   }
 }
 

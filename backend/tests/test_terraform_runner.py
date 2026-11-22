@@ -71,3 +71,30 @@ def test_output_unwraps_the_value_envelope_terraform_actually_returns(tmp_path):
     runner = TerraformRunner(tmp_path, run=run)
 
     assert runner.output() == {"instance_ids": ["i-1", "i-2"]}
+
+
+def test_apply_writes_variables_to_the_configured_file(tmp_path):
+    runner = TerraformRunner(
+        tmp_path,
+        run=lambda args: SimpleNamespace(returncode=0, stdout="{}", stderr=""),
+        variables_file=tmp_path / "state" / "vars.json",
+    )
+
+    runner.apply(variables={"group_id": "g1"})
+
+    assert (tmp_path / "state" / "vars.json").exists()
+
+
+def test_extra_environment_reaches_the_terraform_process(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_run(args, **kwargs):
+        seen.update(kwargs)
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr("app.services.terraform_runner.subprocess.run", fake_run)
+
+    TerraformRunner(tmp_path, env={"TF_DATA_DIR": "/data/g1/tfdata"}).init(state_path="/s")
+
+    assert seen["env"]["TF_DATA_DIR"] == "/data/g1/tfdata"
+    assert "PATH" in seen["env"]

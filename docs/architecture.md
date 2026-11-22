@@ -21,6 +21,9 @@ api (:8000)
 - Terraform state lives on the `data` volume at
   `/data/tfstate/groups/<group_id>/terraform.tfstate`. The backend block is `local` with no path;
   the path is passed with `-backend-config` on every `init`.
+- Terraform runs from the image's `terraform/root`, not a per-run copy. Each group keeps its `init`
+  metadata in `tfdata/` next to its state file, and providers download once into the shared
+  `/data/tfstate/tf-plugins` cache.
 - The browser talks to the api directly. `WEB_ORIGIN` is the only allowed CORS origin, and
   `VITE_API_URL` is baked into the dashboard at build time.
 

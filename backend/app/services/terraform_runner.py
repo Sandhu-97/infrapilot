@@ -1,17 +1,34 @@
 import json
+import os
 import subprocess
 from pathlib import Path
 
 
 class TerraformRunner:
-    def __init__(self, cwd: Path, *, binary: str = "terraform", run=None):
+    def __init__(
+        self,
+        cwd: Path,
+        *,
+        binary: str = "terraform",
+        run=None,
+        env: dict[str, str] | None = None,
+        variables_file: Path | None = None,
+    ):
         self.cwd = Path(cwd)
         self.binary = binary
+        self.env = env or {}
+        self.variables_file = (
+            Path(variables_file) if variables_file else self.cwd / "infrapilot.tfvars.json"
+        )
         self._run = run or self._subprocess
 
     def _subprocess(self, args):
         return subprocess.run(
-            [self.binary, *args], cwd=self.cwd, capture_output=True, text=True
+            [self.binary, *args],
+            cwd=self.cwd,
+            capture_output=True,
+            text=True,
+            env={**os.environ, **self.env},
         )
 
     def init(self, *, state_path: str):
@@ -26,9 +43,9 @@ class TerraformRunner:
         )
 
     def _variables_file(self, variables: dict) -> Path:
-        variables_file = self.cwd / "infrapilot.tfvars.json"
-        variables_file.write_text(json.dumps(variables), encoding="utf-8")
-        return variables_file
+        self.variables_file.parent.mkdir(parents=True, exist_ok=True)
+        self.variables_file.write_text(json.dumps(variables), encoding="utf-8")
+        return self.variables_file
 
     def apply(self, *, variables: dict):
         return self._run(

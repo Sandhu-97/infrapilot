@@ -3,21 +3,12 @@ from tests.test_groups_api import payload
 from tests.test_pipelines import FakeTerraform
 
 
-def make_workspace(tmp_path):
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "main.tf").write_text("# placeholder\n", encoding="utf-8")
-    return source, tmp_path / "work"
-
-
-def destroy(app, group_id, terraform, source, work):
+def destroy(app, group_id, terraform):
     destroy_group(
         app.state.session_factory,
         app.state.settings,
         group_id,
-        terraform_factory=lambda path: terraform,
-        source_dir=source,
-        workspace_root=work,
+        terraform_factory=lambda cwd: terraform,
     )
 
 
@@ -51,13 +42,12 @@ def test_destroy_is_queued_once_idle(app, client):
     assert [task for task, _ in app.state.enqueued] == ["provision_group", "destroy_group"]
 
 
-def test_destroy_applies_and_marks_the_group_gone(app, client, tmp_path):
-    source, work = make_workspace(tmp_path)
+def test_destroy_applies_and_marks_the_group_gone(app, client):
     created = client.post("/api/groups", json=payload()).json()
     app.state.finish_jobs("succeeded")
-    terraform = FakeTerraform(source)
+    terraform = FakeTerraform()
 
-    destroy(app, created["id"], terraform, source, work)
+    destroy(app, created["id"], terraform)
 
     job = client.get(f"/api/jobs/{client.get('/api/jobs').json()[0]['id']}").json()
     assert job["status"] == "succeeded"
@@ -76,13 +66,12 @@ def test_destroy_applies_and_marks_the_group_gone(app, client, tmp_path):
     assert client.get("/api/groups").json()[0]["status"] == "destroyed"
 
 
-def test_a_failed_destroy_leaves_the_group_destroyable_again(app, client, tmp_path):
-    source, work = make_workspace(tmp_path)
+def test_a_failed_destroy_leaves_the_group_destroyable_again(app, client):
     created = client.post("/api/groups", json=payload()).json()
     app.state.finish_jobs("succeeded")
-    terraform = FakeTerraform(source, fail_on="apply")
+    terraform = FakeTerraform(fail_on="apply")
 
-    destroy(app, created["id"], terraform, source, work)
+    destroy(app, created["id"], terraform)
 
     jobs = client.get("/api/jobs").json()
     assert jobs[0]["status"] == "failed"

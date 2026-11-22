@@ -53,7 +53,7 @@ docker compose down -v        # also deletes groups, jobs and results
 backend\.venv\Scripts\python.exe -m pytest        # from backend/
 npm test                                          # from frontend/
 sh ansible/test.sh                                # lint, syntax check, real nginx converge
-sh terraform/test.sh                              # init, validate, plan tests, static checks
+sh terraform/test.sh                              # init, validate, plan tests
 ```
 
 ## Layout

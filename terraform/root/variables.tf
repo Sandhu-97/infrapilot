@@ -51,7 +51,3 @@ variable "subnet_id" {
 variable "key_pair_name" {
   type = string
 }
-
-variable "profiles" {
-  type = any
-}

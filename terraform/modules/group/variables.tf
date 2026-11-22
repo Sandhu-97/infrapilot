@@ -1,7 +1,3 @@
-variable "region" {
-  type = string
-}
-
 variable "group_id" {
   type = string
 }
@@ -35,8 +31,4 @@ variable "subnet_id" {
 
 variable "key_pair_name" {
   type = string
-}
-
-variable "profiles" {
-  type = any
 }

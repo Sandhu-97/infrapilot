@@ -1,8 +1,6 @@
 import json
 from types import SimpleNamespace
 
-import pytest
-
 from app.services.pipelines import provision_group, rerun_group
 from tests.test_groups_api import payload
 
@@ -12,8 +10,7 @@ def completed(returncode=0, stdout="", stderr=""):
 
 
 class FakeTerraform:
-    def __init__(self, workdir, fail_on=None, outputs=None):
-        self.workdir = workdir
+    def __init__(self, fail_on=None, outputs=None):
         self.fail_on = fail_on
         self.calls = []
         self.outputs = outputs or {
@@ -84,35 +81,25 @@ class FakeAnsible:
         }
 
 
-def make_provision(app, client, terraform, ansible, workspace_root):
+def make_provision(app, client, terraform, ansible):
     created = client.post("/api/groups", json=payload()).json()
 
     provision_group(
         app.state.session_factory,
         app.state.settings,
         created["id"],
-        terraform_factory=lambda workdir: terraform,
+        terraform_factory=lambda cwd: terraform,
         ansible=ansible,
-        source_dir=workspace_root.parent / "source",
-        workspace_root=workspace_root,
     )
     return created
 
 
-@pytest.fixture()
-def workspace(tmp_path):
-    source = tmp_path / "source"
-    source.mkdir()
-    (source / "main.tf").write_text("# placeholder\n", encoding="utf-8")
-    return source
-
-
 def test_provision_applies_then_runs_ansible_and_logs_every_step(
-    app, client, tmp_path, workspace
+    app, client
 ):
-    terraform = FakeTerraform(workspace)
+    terraform = FakeTerraform()
     ansible = FakeAnsible()
-    created = make_provision(app, client, terraform, ansible, tmp_path / "work")
+    created = make_provision(app, client, terraform, ansible)
 
     job = client.get(f"/api/jobs/{created['job_id']}").json()
     log = job["log"]
@@ -147,12 +134,12 @@ def test_provision_applies_then_runs_ansible_and_logs_every_step(
 
 
 def test_a_terraform_failure_stops_the_log_before_the_ssh_step(
-    app, client, tmp_path, workspace
+    app, client
 ):
-    terraform = FakeTerraform(workspace, fail_on="apply")
+    terraform = FakeTerraform(fail_on="apply")
     ansible = FakeAnsible()
 
-    created = make_provision(app, client, terraform, ansible, tmp_path / "work")
+    created = make_provision(app, client, terraform, ansible)
 
     job = client.get(f"/api/jobs/{created['job_id']}").json()
     assert job["status"] == "failed"
@@ -165,12 +152,12 @@ def test_a_terraform_failure_stops_the_log_before_the_ssh_step(
 
 
 def test_a_failed_ansible_run_keeps_the_group_with_per_instance_results(
-    app, client, tmp_path, workspace
+    app, client
 ):
-    terraform = FakeTerraform(workspace)
+    terraform = FakeTerraform()
     ansible = FakeAnsible(codes={"i-0002": 2})
 
-    created = make_provision(app, client, terraform, ansible, tmp_path / "work")
+    created = make_provision(app, client, terraform, ansible)
 
     job = client.get(f"/api/jobs/{created['job_id']}").json()
     assert job["status"] == "failed"
@@ -184,19 +171,19 @@ def test_a_failed_ansible_run_keeps_the_group_with_per_instance_results(
     ]
 
 
-def test_ansible_exit_code_two_is_a_failure(app, client, tmp_path, workspace):
-    terraform = FakeTerraform(workspace)
+def test_ansible_exit_code_two_is_a_failure(app, client):
+    terraform = FakeTerraform()
 
-    created = make_provision(app, client, terraform, FakeAnsible(codes={"i-0001": 2}), tmp_path / "work")
+    created = make_provision(app, client, terraform, FakeAnsible(codes={"i-0001": 2}))
 
     assert client.get(f"/api/jobs/{created['job_id']}").json()["status"] == "failed"
 
 
-def test_waiting_for_ssh_times_out_and_skips_ansible(app, client, tmp_path, workspace):
-    terraform = FakeTerraform(workspace)
+def test_waiting_for_ssh_times_out_and_skips_ansible(app, client):
+    terraform = FakeTerraform()
     ansible = FakeAnsible(raise_timeout=True)
 
-    created = make_provision(app, client, terraform, ansible, tmp_path / "work")
+    created = make_provision(app, client, terraform, ansible)
 
     job = client.get(f"/api/jobs/{created['job_id']}").json()
     assert job["status"] == "failed"
@@ -205,10 +192,10 @@ def test_waiting_for_ssh_times_out_and_skips_ansible(app, client, tmp_path, work
     assert ansible.applied is None
 
 
-def test_rerun_records_a_new_result_for_every_instance(app, client, tmp_path, workspace):
-    terraform = FakeTerraform(workspace)
+def test_rerun_records_a_new_result_for_every_instance(app, client):
+    terraform = FakeTerraform()
     created = make_provision(
-        app, client, terraform, FakeAnsible(codes={"i-0002": 2}), tmp_path / "work"
+        app, client, terraform, FakeAnsible(codes={"i-0002": 2})
     )
 
     rerun_group(

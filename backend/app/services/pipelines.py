@@ -1,5 +1,3 @@
-import shutil
-import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -67,7 +65,6 @@ def _variables(group: Group, settings: Settings) -> dict:
         "vpc_id": settings.vpc_id,
         "subnet_id": settings.subnet_id,
         "key_pair_name": settings.key_pair_name,
-        "profiles": group.profiles,
     }
 
 
@@ -79,20 +76,22 @@ def _fail(session: Session, job: Job, group: Group, group_status: str) -> None:
     session.commit()
 
 
-def _prepare_workspace(settings, group_id, source_dir, workspace_root, terraform_factory):
-    source = Path(source_dir or settings.terraform_dir)
-    work_root = Path(workspace_root or tempfile.mkdtemp(prefix="infrapilot-"))
-    work_root.mkdir(parents=True, exist_ok=True)
-    workdir = Path(tempfile.mkdtemp(prefix=f"{group_id[:8]}-", dir=work_root))
-    shutil.copytree(
-        source,
-        workdir,
-        dirs_exist_ok=True,
-        ignore=shutil.ignore_patterns(".terraform", "*.tfstate", "*.tfstate.backup"),
-    )
-    root_dir = workdir / "root" if (workdir / "root").is_dir() else workdir
-    factory = terraform_factory or (lambda path: TerraformRunner(path))
-    return root_dir, factory(root_dir)
+def _terraform(settings: Settings, group_id: str, factory=None):
+    """Terraform runs from the image; state and data dirs are per group on the volume."""
+    state_path = _state_path(settings, group_id)
+    data_dir = state_path.parent / "tfdata"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    plugin_cache = Path(settings.state_dir) / "tf-plugins"
+    plugin_cache.mkdir(parents=True, exist_ok=True)
+
+    if factory is None:
+        factory = lambda cwd: TerraformRunner(
+            cwd,
+            env={"TF_DATA_DIR": str(data_dir), "TF_PLUGIN_CACHE_DIR": str(plugin_cache)},
+            variables_file=state_path.parent / "infrapilot.tfvars.json",
+        )
+
+    return factory(Path(settings.terraform_dir) / "root"), state_path
 
 
 def provision_group(
@@ -102,14 +101,10 @@ def provision_group(
     *,
     terraform_factory=None,
     ansible=None,
-    source_dir=None,
-    workspace_root=None,
     secrets=(),
 ) -> None:
     ansible = ansible or _default_ansible(settings)
-    root_dir, terraform = _prepare_workspace(
-        settings, group_id, source_dir, workspace_root, terraform_factory
-    )
+    terraform, state_path = _terraform(settings, group_id, terraform_factory)
 
     with session_factory() as session:
         group = session.get(Group, group_id)
@@ -119,7 +114,6 @@ def provision_group(
         log_line(session, job.id, f"provisioning group {group.name}")
 
         variables = _variables(group, settings)
-        state_path = _state_path(settings, group_id)
 
         try:
             _step(
@@ -215,12 +209,8 @@ def destroy_group(
     group_id: str,
     *,
     terraform_factory=None,
-    source_dir=None,
-    workspace_root=None,
 ) -> None:
-    root_dir, terraform = _prepare_workspace(
-        settings, group_id, source_dir, workspace_root, terraform_factory
-    )
+    terraform, state_path = _terraform(settings, group_id, terraform_factory)
 
     with session_factory() as session:
         group = session.get(Group, group_id)
@@ -237,9 +227,7 @@ def destroy_group(
                 session,
                 job,
                 "terraform init",
-                lambda: terraform.init(
-                    state_path=str(_state_path(settings, group_id))
-                ),
+                lambda: terraform.init(state_path=str(state_path)),
             )
 
             _step(

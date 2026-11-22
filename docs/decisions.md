@@ -29,6 +29,10 @@ in force.
   no bucket and no S3 permission, and the only setup left is credentials, a VPC, a subnet and a key
   pair. The accepted cost: wiping the volume while instances run leaves them to be terminated in the
   console.
+- **One working directory, per-group data dirs.** Every group runs Terraform from the image's
+  `terraform/root`. `TF_DATA_DIR` and the tfvars file live next to that group's state file, and
+  `TF_PLUGIN_CACHE_DIR` is shared, so the provider downloads once and nothing is copied into `/tmp`.
+  `init` still runs per group because the backend path is per group; it is now cheap.
 - **A hardcoded instance allowlist** (`t3.micro`, `t3.small`), 1–5 instances, 8–16 GB volumes. There
   is no free-tier-eligibility API and no `ce:GetCostAndUsage`; spend is bounded by the credit balance
   and by running one group at a time.
