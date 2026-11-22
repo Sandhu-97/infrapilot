@@ -29,7 +29,6 @@ function group(overrides: Record<string, unknown> = {}) {
         ordinal: 1,
         state: "running",
         instance_id: "i-0001",
-        private_ip: "10.0.1.11",
         public_ip: "203.0.113.11",
       },
       {
@@ -37,7 +36,6 @@ function group(overrides: Record<string, unknown> = {}) {
         ordinal: 2,
         state: "stopped",
         instance_id: "i-0002",
-        private_ip: "10.0.1.12",
         public_ip: null,
       },
     ],
@@ -142,27 +140,6 @@ it("shows a link to the active job when a re-run is refused", async () => {
 
   const link = await screen.findByRole("link", { name: /active job/i });
   expect(link.getAttribute("href")).toBe("/jobs/job-busy");
-});
-
-it("refreshes instance state from ec2", async () => {
-  let current = group();
-  stubApi((call) => {
-    if (call.method === "POST" && call.url.endsWith("/refresh")) {
-      current = group({
-        instances: current.instances.map((instance) => ({ ...instance, state: "running" })),
-      });
-      return json(current);
-    }
-    return json(current);
-  });
-
-  renderPage();
-  expect(await screen.findByText("stopped")).toBeTruthy();
-
-  fireEvent.click(screen.getByRole("button", { name: /refresh/i }));
-
-  await waitFor(() => expect(screen.queryByText("stopped")).toBeNull());
-  expect(screen.getAllByText("running").length).toBeGreaterThan(1);
 });
 
 it("destroys only after the name is typed and sends it to the API", async () => {

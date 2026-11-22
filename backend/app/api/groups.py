@@ -8,7 +8,6 @@ from app.api import as_utc
 from app.db import get_session
 from app.models import Group, Instance, Job
 from app.schemas import DestroyRequest, GroupCreate
-from app.services import aws as aws_module
 from app.services.guardrails import validate_group
 
 router = APIRouter()
@@ -29,7 +28,6 @@ def _instance_dict(instance: Instance) -> dict:
         "ordinal": instance.ordinal,
         "state": instance.state,
         "instance_id": instance.ec2_instance_id,
-        "private_ip": instance.private_ip,
         "public_ip": instance.public_ip,
     }
 
@@ -187,30 +185,3 @@ def destroy_group(
     request.app.state.enqueue("destroy_group", group_id)
 
     return {"job_id": job.id}
-
-
-@router.post("/groups/{group_id}/refresh")
-def refresh_group(
-    group_id: str, request: Request, session: Session = Depends(get_session)
-) -> dict:
-    group = _get_group(session, group_id)
-    instance_ids = [
-        instance.ec2_instance_id for instance in group.instances if instance.ec2_instance_id
-    ]
-    described = aws_module.describe_instances(request.app.state.settings, instance_ids)
-
-    for instance in group.instances:
-        if not instance.ec2_instance_id:
-            continue
-        current = described.get(instance.ec2_instance_id)
-        if current is None:
-            instance.state = "unknown"
-            instance.public_ip = None
-            instance.private_ip = None
-            continue
-        instance.state = current["state"]
-        instance.public_ip = current["public_ip"]
-        instance.private_ip = current["private_ip"]
-
-    session.commit()
-    return _group_detail(session, group)

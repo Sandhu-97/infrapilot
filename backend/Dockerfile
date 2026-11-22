@@ -4,7 +4,7 @@ FROM python:3.12-slim
 
 ARG TERRAFORM_VERSION
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl unzip git openssh-client \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip openssh-client \
     && rm -rf /var/lib/apt/lists/* \
     && curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip \
     && unzip /tmp/terraform.zip -d /usr/local/bin \

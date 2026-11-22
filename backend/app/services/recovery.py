@@ -1,5 +1,3 @@
-from datetime import datetime, timezone
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -15,7 +13,6 @@ GROUP_STATUS_AFTER_FAILURE = {
 
 def _fail(session: Session, job: Job, message: str) -> None:
     job.status = "failed"
-    job.finished_at = datetime.now(timezone.utc)
 
     group = session.get(Group, job.group_id)
     if group is not None and group.status != "destroyed":

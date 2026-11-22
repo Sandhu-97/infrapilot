@@ -44,7 +44,6 @@ class Instance(Base):
     group_id: Mapped[str] = mapped_column(ForeignKey("groups.id"), index=True)
     ordinal: Mapped[int]
     ec2_instance_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    private_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
     public_ip: Mapped[str | None] = mapped_column(String(45), nullable=True)
     state: Mapped[str] = mapped_column(String(20), default="pending")
 
@@ -62,4 +61,3 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

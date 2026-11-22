@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api import as_utc
@@ -17,14 +16,7 @@ def _job_dict(job: Job) -> dict:
         "status": job.status,
         "log": job.log,
         "created_at": as_utc(job.created_at),
-        "finished_at": as_utc(job.finished_at),
     }
-
-
-@router.get("/jobs")
-def list_jobs(session: Session = Depends(get_session)) -> list[dict]:
-    jobs = session.scalars(select(Job).order_by(Job.created_at.desc())).all()
-    return [_job_dict(job) for job in jobs]
 
 
 @router.get("/jobs/{job_id}")

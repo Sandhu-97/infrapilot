@@ -49,8 +49,8 @@ export default function JobDetail({ pollMs = 2000 }: { pollMs?: number }) {
           Could not load this job.
         </div>
         <p>
-          <Link className="backlink" to="/history">
-            ← Back to history
+          <Link className="backlink" to="/">
+            ← Back to groups
           </Link>
         </p>
       </div>
@@ -60,8 +60,8 @@ export default function JobDetail({ pollMs = 2000 }: { pollMs?: number }) {
   return (
     <div className="page">
       <div className="row between">
-        <Link className="backlink" to="/history">
-          ← Back to history
+        <Link className="backlink" to="/">
+          ← Back to groups
         </Link>
         {job ? <Link to={`/groups/${job.group_id}`}>Group</Link> : null}
       </div>

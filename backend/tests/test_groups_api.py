@@ -129,13 +129,3 @@ def test_rerun_is_queued_once_the_group_is_idle(app, client):
 
 def test_unknown_group_is_404(client):
     assert client.get("/api/groups/does-not-exist").status_code == 404
-
-
-def test_intake_makes_no_aws_call(app, client, monkeypatch):
-    def boom(*args, **kwargs):
-        raise AssertionError("intake must not talk to AWS")
-
-    monkeypatch.setattr("app.services.aws.ec2_client", boom)
-
-    assert client.post("/api/groups", json=payload()).status_code == 201
-    client.get("/api/groups")

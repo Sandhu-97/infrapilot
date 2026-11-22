@@ -15,7 +15,6 @@ class FakeTerraform:
         self.calls = []
         self.outputs = outputs or {
             "instance_ids": ["i-0001", "i-0002"],
-            "private_ips": ["10.0.1.11", "10.0.1.12"],
             "public_ips": ["203.0.113.11", "203.0.113.12"],
         }
 

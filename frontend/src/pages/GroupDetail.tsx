@@ -6,7 +6,6 @@ import {
   ApiError,
   destroyGroup,
   getGroup,
-  refreshGroup,
   rerunGroup,
   type GroupDetail as GroupDetailType,
 } from "../lib/api";
@@ -37,18 +36,6 @@ export default function GroupDetail() {
     } catch (caught) {
       const apiError = caught as ApiError;
       setError({ message: apiError.message, jobId: apiError.jobId });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function onRefresh() {
-    setBusy(true);
-    setError(null);
-    try {
-      setGroup(await refreshGroup(id));
-    } catch (caught) {
-      setError({ message: (caught as ApiError).message });
     } finally {
       setBusy(false);
     }
@@ -111,9 +98,6 @@ export default function GroupDetail() {
           </p>
         </div>
         <div className="page-head__actions">
-          <button type="button" className="btn btn--secondary" onClick={onRefresh} disabled={busy}>
-            Refresh
-          </button>
           <button
             type="button"
             className="btn btn--secondary"

@@ -10,7 +10,6 @@ const running = {
   type: "provision",
   status: "running",
   created_at: "2026-11-17T10:00:00Z",
-  finished_at: null,
   log: "provisioning group lab\nterraform init: succeeded\n",
 };
 

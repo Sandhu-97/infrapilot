@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import select
@@ -8,10 +7,6 @@ from app.config import Settings
 from app.models import Group, Instance, Job
 from app.services.joblog import log_line
 from app.services.terraform_runner import TerraformRunner
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _state_path(settings: Settings, group_id: str) -> Path:
@@ -83,7 +78,6 @@ def _finish(
 ) -> None:
     log_line(session, job.id, message)
     job.status = job_status
-    job.finished_at = _now()
     group.status = group_status
     session.commit()
 
@@ -255,11 +249,9 @@ def _step(session: Session, job: Job, name: str, call) -> bool:
 
 def _sync_instances(instances, outputs: dict, session: Session) -> None:
     instance_ids = outputs.get("instance_ids") or []
-    private_ips = outputs.get("private_ips") or []
     public_ips = outputs.get("public_ips") or []
     for index, instance in enumerate(instances):
         instance.ec2_instance_id = instance_ids[index] if index < len(instance_ids) else None
-        instance.private_ip = private_ips[index] if index < len(private_ips) else None
         instance.public_ip = public_ips[index] if index < len(public_ips) else None
         instance.state = "running"
     session.commit()

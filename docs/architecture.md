@@ -36,7 +36,7 @@ api (:8000)
 3. Terraform: `init`, then `apply -auto-approve`. Apply plans internally and prints that plan into
    the log before applying, so you still see what is about to happen; there is no separate saved
    plan because nothing reviews one.
-4. The app reads `instance_ids`, `private_ips` and `public_ips` from Terraform's outputs and stores
+4. The app reads `instance_ids` and `public_ips` from Terraform's outputs and stores
    them on the instance rows.
 5. It waits (bounded) for SSH to accept the key on every instance with a public IP.
 6. One `ansible-playbook` for the group, with a temporary inventory containing every instance, the
@@ -50,14 +50,13 @@ Failures:
 - **A restart interrupts a job** → the job may remain `queued`/`running`; manually reset the job and
   group statuses before retrying.
 
-## Re-run, refresh, destroy
+## Re-run and destroy
 
 - **Re-run** applies the stored profiles again, with no Terraform step. Ansible modules converge, so
   this is idempotent.
-- **Refresh** calls EC2, updates instance state and public IPs, and creates no job.
 - **Destroy** requires the group name as a confirmation token, then plans and applies a destroy.
-  It removes the instances and the security group and leaves the state file so the group stays in
-  history. A failed destroy restores the group to `active`.
+  It removes the instances and the security group and leaves the state file so the group stays on
+  the dashboard. A failed destroy restores the group to `active`.
 
 Concurrency: one job runs at a time globally, and a group with an active job returns **409** with
 that job's id, which the UI links to.

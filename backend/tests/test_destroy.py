@@ -12,6 +12,7 @@ def destroy(app, client, group_id, terraform):
         group_id,
         terraform_factory=lambda cwd: terraform,
     )
+    return response.json()["job_id"]
 
 
 def test_destroy_requires_the_typed_name(client):
@@ -49,9 +50,9 @@ def test_destroy_applies_and_marks_the_group_gone(app, client):
     app.state.finish_jobs("succeeded")
     terraform = FakeTerraform()
 
-    destroy(app, client, created["id"], terraform)
+    job_id = destroy(app, client, created["id"], terraform)
 
-    job = client.get(f"/api/jobs/{client.get('/api/jobs').json()[0]['id']}").json()
+    job = client.get(f"/api/jobs/{job_id}").json()
     assert job["status"] == "succeeded"
     for line in (
         "terraform init: succeeded",
@@ -73,8 +74,7 @@ def test_a_failed_destroy_leaves_the_group_destroyable_again(app, client):
     app.state.finish_jobs("succeeded")
     terraform = FakeTerraform(fail_on="apply")
 
-    destroy(app, client, created["id"], terraform)
+    job_id = destroy(app, client, created["id"], terraform)
 
-    jobs = client.get("/api/jobs").json()
-    assert jobs[0]["status"] == "failed"
+    assert client.get(f"/api/jobs/{job_id}").json()["status"] == "failed"
     assert client.get(f"/api/groups/{created['id']}").json()["status"] == "active"

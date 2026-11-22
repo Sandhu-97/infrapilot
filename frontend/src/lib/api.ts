@@ -37,7 +37,6 @@ export type Instance = {
   ordinal: number;
   state: string;
   instance_id: string | null;
-  private_ip: string | null;
   public_ip: string | null;
 };
 
@@ -66,7 +65,6 @@ export type JobSummary = {
   status: string;
   log: string;
   created_at: string;
-  finished_at: string | null;
 };
 
 export class ApiError extends Error {
@@ -119,10 +117,6 @@ export function getGroup(id: string): Promise<GroupDetail> {
   return request<GroupDetail>(`/api/groups/${id}`);
 }
 
-export function getJobs(): Promise<JobSummary[]> {
-  return request<JobSummary[]>("/api/jobs");
-}
-
 export function getJob(id: string): Promise<JobSummary> {
   return request<JobSummary>(`/api/jobs/${id}`);
 }
@@ -141,10 +135,6 @@ export function rerunGroup(id: string): Promise<{ job_id: string }> {
 
 export function destroyGroup(id: string, name: string): Promise<{ job_id: string }> {
   return post<{ job_id: string }>(`/api/groups/${id}/destroy`, { name });
-}
-
-export function refreshGroup(id: string): Promise<GroupDetail> {
-  return request<GroupDetail>(`/api/groups/${id}/refresh`, { method: "POST" });
 }
 
 export function createGroup(body: CreateGroupBody): Promise<{ id: string; job_id: string }> {

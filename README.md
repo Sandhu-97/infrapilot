@@ -13,7 +13,6 @@ one `ansible-playbook` against all instances and keeps the combined output in th
   Parameters are validated per profile against JSON Schema and passed as extra vars.
 - **Ansible results**: one group-level success/failure and combined output, plus a re-run action.
 - **Destroy**: typed group-name confirmation, then `terraform apply -destroy`.
-- **Refresh**: re-reads instance state and public IPs from EC2 without creating a job.
 
 ## What it does not do
 
@@ -52,8 +51,6 @@ docker compose down -v        # also deletes groups, jobs and results
 ```
 backend\.venv\Scripts\python.exe -m pytest        # from backend/
 npm test                                          # from frontend/
-sh ansible/test.sh                                # lint, syntax check, real nginx converge
-sh terraform/test.sh                              # init, validate, plan tests
 ```
 
 ## Layout
@@ -61,13 +58,13 @@ sh terraform/test.sh                              # init, validate, plan tests
 ```
 backend/      FastAPI api, in-process job runner, Terraform and Ansible runners, pipelines
 frontend/     Vite + React dashboard, built to static files and served by nginx
-ansible/      playbook and the four profile roles
-terraform/    root (local backend) and the group module
+ansible/      playbook with the four profiles
+terraform/    root configuration (local backend)
 docs/         runbook, architecture, decisions
 ```
 
 ## Documentation
 
 - [Architecture](docs/architecture.md) — how a run works, failure semantics, adding a profile.
-- [AWS setup](docs/aws-setup.md) — bucket, IAM, key pair, `.env` mapping, first-run troubleshooting.
+- [AWS setup](docs/aws-setup.md) — IAM, key pair, `.env` mapping, first-run troubleshooting.
 - [Decisions](docs/decisions.md) — what was chosen and why, plus the one open item.
