@@ -64,7 +64,7 @@ resource "aws_instance" "this" {
   }
 
   tags = {
-    Name  = "infrapilot-${local.short_id}-${count.index + 1}"
+    Name  = "${var.group_name}-${format("%02d", count.index + 1)}"
     Group = var.group_id
   }
 }

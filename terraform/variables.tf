@@ -6,6 +6,10 @@ variable "group_id" {
   type = string
 }
 
+variable "group_name" {
+  type = string
+}
+
 variable "instance_count" {
   type = number
 }
