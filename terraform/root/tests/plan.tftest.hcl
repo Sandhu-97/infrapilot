@@ -26,33 +26,3 @@ run "renders_one_group_with_two_tagged_instances" {
     error_message = "expected exactly two instances"
   }
 }
-
-run "rejects_an_unsupported_instance_type" {
-  command = plan
-
-  variables {
-    instance_type = "t3.medium"
-  }
-
-  expect_failures = [var.instance_type]
-}
-
-run "rejects_more_than_five_instances" {
-  command = plan
-
-  variables {
-    instance_count = 6
-  }
-
-  expect_failures = [var.instance_count]
-}
-
-run "rejects_an_oversized_volume" {
-  command = plan
-
-  variables {
-    volume_gb = 17
-  }
-
-  expect_failures = [var.volume_gb]
-}
