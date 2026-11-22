@@ -11,12 +11,6 @@ from app.services.joblog import log_line
 from app.services.terraform_runner import TerraformRunner
 
 
-class _StepFailed(Exception):
-    def __init__(self, group_status: str):
-        super().__init__(group_status)
-        self.group_status = group_status
-
-
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -106,46 +100,39 @@ def provision_group(
 
         variables = _variables(group, settings)
 
-        try:
-            _step(
-                session,
-                job,
-                "terraform init",
-                lambda: terraform.init(state_path=str(state_path)),
-            )
-
-            _step(
-                session,
-                job,
-                "terraform apply",
-                lambda: terraform.apply(variables=variables),
-            )
-
-            instances = session.scalars(
-                select(Instance).where(Instance.group_id == group_id).order_by(Instance.ordinal)
-            ).all()
-            _sync_instances(instances, terraform.output(), session)
-
-            hosts = [instance.public_ip for instance in instances]
-            try:
-                ansible.wait_ready(hosts)
-            except TimeoutError as error:
-                log_line(session, job.id, f"wait for SSH: failed: {error}")
-                log_line(session, job.id, "ansible: skipped")
-                _fail(session, job, group, "active")
-                return
-            log_line(session, job.id, "wait for SSH: succeeded")
-
-            outcomes = ansible.apply(
-                {instance.ec2_instance_id: instance.public_ip for instance in instances},
-                group.profiles,
-                secrets=secrets,
-            )
-            succeeded = _store_outcomes(session, job, instances, outcomes)
-            log_line(session, job.id, "ansible: succeeded" if succeeded else "ansible: failed")
-        except _StepFailed as failure:
-            _fail(session, job, group, failure.group_status)
+        if not _step(
+            session, job, "terraform init", lambda: terraform.init(state_path=str(state_path))
+        ):
+            _fail(session, job, group, "failed")
             return
+        if not _step(
+            session, job, "terraform apply", lambda: terraform.apply(variables=variables)
+        ):
+            _fail(session, job, group, "failed")
+            return
+
+        instances = session.scalars(
+            select(Instance).where(Instance.group_id == group_id).order_by(Instance.ordinal)
+        ).all()
+        _sync_instances(instances, terraform.output(), session)
+
+        hosts = [instance.public_ip for instance in instances]
+        try:
+            ansible.wait_ready(hosts)
+        except TimeoutError as error:
+            log_line(session, job.id, f"wait for SSH: failed: {error}")
+            log_line(session, job.id, "ansible: skipped")
+            _fail(session, job, group, "active")
+            return
+        log_line(session, job.id, "wait for SSH: succeeded")
+
+        outcomes = ansible.apply(
+            {instance.ec2_instance_id: instance.public_ip for instance in instances},
+            group.profiles,
+            secrets=secrets,
+        )
+        succeeded = _store_outcomes(session, job, instances, outcomes)
+        log_line(session, job.id, "ansible: succeeded" if succeeded else "ansible: failed")
 
         log_line(
             session, job.id, "provisioning complete" if succeeded else "ansible reported failures"
@@ -213,21 +200,15 @@ def destroy_group(
 
         variables = _variables(group, settings)
 
-        try:
-            _step(
-                session,
-                job,
-                "terraform init",
-                lambda: terraform.init(state_path=str(state_path)),
-            )
-
-            _step(
-                session,
-                job,
-                "terraform apply",
-                lambda: terraform.destroy(variables=variables),
-            )
-        except _StepFailed:
+        if not _step(
+            session, job, "terraform init", lambda: terraform.init(state_path=str(state_path))
+        ):
+            log_line(session, job.id, "destroy failed; the group can be destroyed again")
+            _fail(session, job, group, "active")
+            return
+        if not _step(
+            session, job, "terraform apply", lambda: terraform.destroy(variables=variables)
+        ):
             log_line(session, job.id, "destroy failed; the group can be destroyed again")
             _fail(session, job, group, "active")
             return
@@ -249,14 +230,15 @@ def _default_ansible(settings: Settings) -> AnsibleRunner:
     )
 
 
-def _step(session: Session, job: Job, name: str, call) -> None:
+def _step(session: Session, job: Job, name: str, call) -> bool:
     result = call()
     _log_output(session, job, getattr(result, "stdout", "") or "")
     _log_output(session, job, getattr(result, "stderr", "") or "")
     if result.returncode != 0:
         log_line(session, job.id, f"{name}: failed")
-        raise _StepFailed("failed")
+        return False
     log_line(session, job.id, f"{name}: succeeded")
+    return True
 
 
 def _sync_instances(instances, outputs: dict, session: Session) -> None:
