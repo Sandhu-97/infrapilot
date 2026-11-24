@@ -16,6 +16,26 @@ PROFILES: dict[str, dict] = {
         "properties": {},
         "additionalProperties": False,
     },
+    "git": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": False,
+    },
+    "node": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": False,
+    },
+    "redis": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": False,
+    },
+    "postgresql": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": False,
+    },
 }
 
 

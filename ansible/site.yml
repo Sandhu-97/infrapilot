@@ -19,6 +19,13 @@
         enabled: true
       when: profiles.nginx is defined
 
+    - name: Install git
+      ansible.builtin.apt:
+        name: git
+        state: present
+        update_cache: true
+      when: profiles.git is defined
+
     - name: Install Java
       ansible.builtin.apt:
         name: "openjdk-{{ profiles.java.version | default('21') }}-jdk"
@@ -46,3 +53,40 @@
         groups: docker
         append: true
       when: profiles.docker is defined
+
+    - name: Install Node.js
+      ansible.builtin.apt:
+        name:
+          - nodejs
+          - npm
+        state: present
+        update_cache: true
+      when: profiles.node is defined
+
+    - name: Install Redis
+      ansible.builtin.apt:
+        name: redis-server
+        state: present
+        update_cache: true
+      when: profiles.redis is defined
+
+    - name: Make sure Redis is running
+      ansible.builtin.service:
+        name: redis-server
+        state: started
+        enabled: true
+      when: profiles.redis is defined
+
+    - name: Install PostgreSQL
+      ansible.builtin.apt:
+        name: postgresql
+        state: present
+        update_cache: true
+      when: profiles.postgresql is defined
+
+    - name: Make sure PostgreSQL is running
+      ansible.builtin.service:
+        name: postgresql
+        state: started
+        enabled: true
+      when: profiles.postgresql is defined

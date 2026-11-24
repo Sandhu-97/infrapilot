@@ -9,7 +9,7 @@ one `ansible-playbook` against all instances and keeps the combined output in th
 ## What it does
 
 - **Terraform**: applies with `-auto-approve`; the plan it is about to execute appears in the job log.
-- **Ansible**: one playbook handles the three profiles (`nginx`, `java`, `docker`).
+- **Ansible**: one playbook handles the seven profiles (`nginx`, `java`, `docker`, `git`, `node`, `redis`, `postgresql`).
   Parameters are validated per profile against JSON Schema and passed as extra vars.
 - **Ansible results**: one group-level success/failure and combined output, plus a re-run action.
 - **Destroy**: typed group-name confirmation, then `terraform apply -destroy`.
@@ -58,7 +58,7 @@ npm test                                          # from frontend/
 ```
 backend/      FastAPI api, in-process job runner, Terraform and Ansible runners, pipelines
 frontend/     Vite + React dashboard, built to static files and served by nginx
-ansible/      playbook with the three profiles
+ansible/      playbook with the seven profiles
 terraform/    root configuration (local backend)
 docs/         runbook, architecture, decisions
 ```
