@@ -50,7 +50,7 @@ export default function JobDetail({ pollMs = 2000 }: { pollMs?: number }) {
         </div>
         <p>
           <Link className="backlink" to="/">
-            ← Back to groups
+            ← Back
           </Link>
         </p>
       </div>
@@ -61,21 +61,20 @@ export default function JobDetail({ pollMs = 2000 }: { pollMs?: number }) {
     <div className="page">
       <div className="row between">
         <Link className="backlink" to="/">
-          ← Back to groups
+          ← Back
         </Link>
         {job ? <Link to={`/groups/${job.group_id}`}>Group</Link> : null}
       </div>
 
       <header className="page-head">
         <div className="page-head__title">
-          <p className="eyebrow">Run log</p>
           <div className="row">
             <h1>Job {id}</h1>
             {job ? <StatusPill status={job.status} /> : null}
           </div>
           <p className="muted">
-            {job ? `Type ${job.type}` : "Loading job…"}
-            {job && !FINAL.includes(job.status) ? " · updating every two seconds" : ""}
+            {job ? `Type ${job.type}` : "Loading job"}
+            {job && !FINAL.includes(job.status) ? " (updating)" : ""}
           </p>
         </div>
       </header>
@@ -83,9 +82,9 @@ export default function JobDetail({ pollMs = 2000 }: { pollMs?: number }) {
       <section className="section">
         <div className="section__head">
           <h2>Log</h2>
-          <p className="faint">Newest lines appear at the bottom</p>
+          <p className="faint">Output</p>
         </div>
-        <pre className="log">{job?.log || "Waiting for output…"}</pre>
+        <pre className="log">{job?.log || "Waiting for output"}</pre>
       </section>
     </div>
   );

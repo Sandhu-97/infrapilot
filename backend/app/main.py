@@ -61,7 +61,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         Base.metadata.create_all(engine)
-        # shortcut: restart leaves jobs queued/running; restore the startup sweep for recovery.
         runner.start()
         try:
             yield

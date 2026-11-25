@@ -13,9 +13,10 @@ RUN apt-get update \
 
 WORKDIR /app
 
-COPY backend/pyproject.toml ./
+COPY backend/requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir ansible-core
+
 COPY backend/app ./app
-RUN pip install --no-cache-dir . && pip install --no-cache-dir ansible-core
 
 COPY backend/entrypoint.sh ./entrypoint.sh
 COPY terraform ./terraform

@@ -9,7 +9,6 @@ from app.services.terraform_runner import TerraformRunner
 
 
 def log_line(session: Session, job_id: str, message: str) -> None:
-    """Append one line to the job's log and commit, so a poller sees it immediately."""
     job = session.get(Job, job_id)
     job.log = (job.log or "") + message.rstrip("\n") + "\n"
     session.commit()
@@ -25,7 +24,6 @@ GROUP_STATUS_AFTER_FAILURE = {
 def fail_latest_active(
     session_factory: sessionmaker[Session], group_id: str, job_type: str, message: str
 ) -> bool:
-    """Mark the group's newest queued/running job of this type as failed."""
     with session_factory() as session:
         job = session.scalar(
             select(Job)
@@ -48,7 +46,6 @@ def fail_latest_active(
 
 
 def _state_path(settings: Settings, group_id: str) -> Path:
-    """Terraform state lives on the data volume, one file per group."""
     path = Path(settings.state_dir) / "groups" / group_id / "terraform.tfstate"
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
@@ -122,7 +119,6 @@ def _finish(
 
 
 def _terraform(settings: Settings, group_id: str, factory=None):
-    """Terraform runs from the image; state and data dirs are per group on the volume."""
     state_path = _state_path(settings, group_id)
     data_dir = state_path.parent / "tfdata"
     data_dir.mkdir(parents=True, exist_ok=True)

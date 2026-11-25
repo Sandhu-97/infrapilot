@@ -15,12 +15,9 @@ export default function App() {
       <header className="appbar">
         <div className="container appbar__inner">
           <Link className="brand" to="/">
-            <span className="brand__mark" aria-hidden="true">
-              IP
-            </span>
             InfraPilot
           </Link>
-          <nav className="nav" aria-label="Main">
+          <nav className="nav">
             <NavLink className={navClass} to="/" end>
               Groups
             </NavLink>
@@ -37,30 +34,8 @@ export default function App() {
           <Route path="/groups/new" element={<NewGroup />} />
           <Route path="/groups/:id" element={<GroupDetail />} />
           <Route path="/jobs/:id" element={<JobDetail />} />
-          <Route
-            path="*"
-            element={
-              <div className="page">
-                <div className="empty">
-                  <p className="eyebrow">404</p>
-                  <h2>Page not found</h2>
-                  <p className="muted">There is nothing at this address.</p>
-                  <Link className="btn btn--secondary" to="/">
-                    Back to groups
-                  </Link>
-                </div>
-              </div>
-            }
-          />
         </Routes>
       </main>
-
-      <footer className="appfooter">
-        <div className="container">
-          Runs locally. One operator, no accounts. Groups, jobs and Terraform state live on the
-          <span className="mono"> data </span> volume.
-        </div>
-      </footer>
     </div>
   );
 }

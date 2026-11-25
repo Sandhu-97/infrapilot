@@ -49,7 +49,7 @@ export default function GroupDetail() {
         </div>
         <p>
           <Link className="backlink" to="/">
-            ← Back to dashboard
+            ← Back
           </Link>
         </p>
       </div>
@@ -75,13 +75,12 @@ export default function GroupDetail() {
     <div className="page">
       <div>
         <Link className="backlink" to="/">
-          ← Back to dashboard
+          ← Back
         </Link>
       </div>
 
       <header className="page-head">
         <div className="page-head__title">
-          <p className="eyebrow">Group</p>
           <div className="row">
             <h1>{group.name}</h1>
             <StatusPill status={group.status} />
@@ -152,7 +151,7 @@ export default function GroupDetail() {
       <section className="section">
         <div className="section__head">
           <h2>Instances</h2>
-          <p className="faint">Ansible output is in the latest job log.</p>
+          <p className="faint">The Ansible output is in the job log.</p>
         </div>
         <div className="table-wrap">
           <table className="table table--stack">
@@ -173,7 +172,7 @@ export default function GroupDetail() {
                     <StatusPill status={instance.state} />
                   </td>
                   <td data-label="Public IP" className="cell-mono">
-                    {instance.public_ip ?? "—"}
+                    {instance.public_ip ?? "-"}
                   </td>
                 </tr>
               ))}
@@ -186,7 +185,7 @@ export default function GroupDetail() {
         <section className="danger" aria-label="Destroy group">
           <p className="danger__title">Destroy group</p>
           <p className="muted">
-            This plans and applies a destroy for every instance and the security group. Type{" "}
+            This destroys every instance and the security group. Type{" "}
             <span className="mono">{group.name}</span> to confirm.
           </p>
           <div className="field">

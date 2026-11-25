@@ -13,8 +13,6 @@ TASK_JOB_TYPES = {
 
 
 class JobRunner:
-    """Runs submitted jobs one at a time on a single background thread."""
-
     def __init__(
         self,
         tasks: dict[str, Callable[[str], None]],

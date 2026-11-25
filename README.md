@@ -1,40 +1,28 @@
 # InfraPilot
 
-A local dashboard that provisions a group of EC2 instances with Terraform, converges the chosen
-profiles onto them with Ansible over SSH, and shows group-level results and live job logs.
-
-One form creates 1–5 identical instances. The app stores the profile choice on the group, then runs
-one `ansible-playbook` against all instances and keeps the combined output in the job log.
+A local dashboard that creates a group of EC2 instances with Terraform and installs software on them
+with Ansible over SSH. One form creates 1-5 identical instances and picks which of the seven profiles
+to run on all of them.
 
 ## What it does
 
-- **Terraform**: applies with `-auto-approve`; the plan it is about to execute appears in the job log.
-- **Ansible**: one playbook handles the seven profiles (`nginx`, `java`, `docker`, `git`, `node`, `redis`, `postgresql`).
-  Parameters are validated per profile and passed as extra vars.
-- **Ansible results**: one group-level success/failure and combined output, plus a re-run action.
-- **Destroy**: typed group-name confirmation, then `terraform apply -destroy`.
-
-## What it does not do
-
-- Change profiles after creation, or start/stop instances.
-- Manage a server — there isn't one; Ansible runs from the api container.
-- Verify SSH host keys. Instances are ephemeral and `StrictHostKeyChecking` is disabled, so there
-  is no MITM protection.
-- Report drift; nothing re-converges between app-triggered runs.
-- Estimate cost. Instances, EBS and public IPv4 are billed on your account.
+- Terraform creates the instances and the security group, and opens the ports you list.
+- Ansible installs the selected profiles on every instance.
+- The job log keeps the Terraform plan and the Ansible output.
+- A group can be re-run (Ansible only) or destroyed (Terraform destroy).
 
 ## Prerequisites
 
 - Docker with Compose.
-- An AWS account with credits, an existing VPC and subnet, and an EC2 key pair.
-- Port 22 reachable on the instances (the form seeds `22/tcp` and `80/tcp` from `0.0.0.0/0`).
+- An AWS account with an existing VPC, a public subnet and an EC2 key pair.
+- Instances, EBS volumes and public IPs are billed to your account.
 
 ## Setup
 
 1. Create an IAM user with EC2 permissions and an EC2 key pair in the AWS console.
 2. `cp .env.example .env` and fill it in:
 
-   | Key | Where it comes from |
+   | Key | Value |
    | --- | --- |
    | `AWS_REGION` | Region of the VPC and key pair |
    | `VPC_ID` | Existing VPC |
@@ -47,8 +35,8 @@ one `ansible-playbook` against all instances and keeps the combined output in th
 
 3. `docker compose up --build`, then open http://localhost:3000.
 
-The api creates its tables on startup. **Schema changes mean wiping the volume:** run
-`docker compose down -v` before starting again.
+The api creates its tables on startup, so a schema change means running `docker compose down -v`
+first.
 
 ## Commands
 
@@ -67,8 +55,8 @@ npm test                                          # from frontend/
 ## Layout
 
 ```
-backend/      FastAPI api, in-process job runner, Terraform and Ansible runners, pipelines
-frontend/     Vite + React dashboard, built to static files and served by nginx
+backend/      FastAPI api, job runner, Terraform and Ansible runners
+frontend/     Vite + React dashboard
 ansible/      playbook with the seven profiles
-terraform/    root configuration (local backend)
+terraform/    root configuration
 ```

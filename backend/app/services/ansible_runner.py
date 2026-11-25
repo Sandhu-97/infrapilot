@@ -12,8 +12,6 @@ SSH_COMMON_ARGS = (
 
 
 class AnsibleRunner:
-    """Runs the playbook once against the group's instances."""
-
     def __init__(
         self,
         *,

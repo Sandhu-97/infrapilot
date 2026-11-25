@@ -23,7 +23,7 @@ export default function Dashboard() {
     return (
       <div className="page">
         <div className="alert" role="alert">
-          Could not load the dashboard. Is the API running?
+          Could not load the dashboard.
         </div>
       </div>
     );
@@ -33,11 +33,8 @@ export default function Dashboard() {
     <div className="page">
       <header className="page-head">
         <div className="page-head__title">
-          <p className="eyebrow">Control room</p>
           <h1>Groups</h1>
-          <p className="muted">
-            {config ? `Region ${config.region}, fixed at creation` : "Reading configuration…"}
-          </p>
+          <p className="muted">{config ? `Region ${config.region}` : "Loading..."}</p>
         </div>
         <div className="page-head__actions">
           <Link className="btn btn--primary" to="/groups/new">
@@ -56,15 +53,8 @@ export default function Dashboard() {
         </div>
       ) : groups.length === 0 ? (
         <section className="empty">
-          <p className="eyebrow">Nothing provisioned</p>
           <h2>No groups yet</h2>
-          <p className="muted">
-            A group is one to five identical servers, created by Terraform and configured by
-            Ansible. Start with a single instance.
-          </p>
-          <Link className="btn btn--secondary" to="/groups/new">
-            Start a group
-          </Link>
+          <p className="muted">Create a group to get started.</p>
         </section>
       ) : (
         <div className="table-wrap">

@@ -97,7 +97,7 @@ it("directs the user to the unified latest job log", async () => {
 
   renderPage();
 
-  expect(await screen.findByText("Ansible output is in the latest job log.")).toBeTruthy();
+  expect(await screen.findByText("The Ansible output is in the job log.")).toBeTruthy();
   expect(screen.getByRole("link", { name: /latest job log/i }).getAttribute("href")).toBe(
     "/jobs/job-1",
   );
@@ -109,7 +109,7 @@ it("links back to the dashboard and to the latest job log", async () => {
 
   renderPage();
 
-  expect((await screen.findByRole("link", { name: /dashboard/i })).getAttribute("href")).toBe("/");
+  expect((await screen.findByRole("link", { name: /back/i })).getAttribute("href")).toBe("/");
   expect(screen.getByRole("link", { name: /latest job log/i }).getAttribute("href")).toBe(
     "/jobs/job-1",
   );

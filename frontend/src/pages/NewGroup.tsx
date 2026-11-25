@@ -34,7 +34,7 @@ export default function NewGroup() {
         setVolumeGb(String(nextConfig.volume_gb.min));
         setInstanceCount(String(nextConfig.instance_count.min));
       })
-      .catch(() => setError({ message: "Could not load the form. Is the API running?" }));
+      .catch(() => setError({ message: "Could not load the form." }));
   }, []);
 
   function updateRule(index: number, patch: Partial<InboundRule>) {
@@ -69,17 +69,14 @@ export default function NewGroup() {
     <div className="page">
       <div>
         <Link className="backlink" to="/">
-          ← Back to dashboard
+          ← Back
         </Link>
       </div>
 
       <header className="page-head">
         <div className="page-head__title">
-          <p className="eyebrow">Provision</p>
           <h1>Create group</h1>
-          <p className="muted">
-            Servers are created by Terraform, then configured by Ansible over SSH.
-          </p>
+          <p className="muted">Terraform creates the servers, Ansible configures them.</p>
         </div>
       </header>
 
@@ -98,7 +95,7 @@ export default function NewGroup() {
                 aria-invalid={error?.field === "name" ? true : undefined}
                 onChange={(event) => setName(event.target.value)}
               />
-              <p className="field__hint">Required and unique. You retype it to destroy.</p>
+              <p className="field__hint">Required and unique. You type it again to destroy.</p>
               {error?.field === "name" ? (
                 <p className="field__error" role="alert">
                   {error.message}
@@ -122,7 +119,7 @@ export default function NewGroup() {
                       </option>
                     ))}
                   </select>
-                  <p className="field__hint">Region {config.region}, fixed</p>
+                  <p className="field__hint">Region {config.region}</p>
                 </div>
 
                 <div className="field">
@@ -137,7 +134,7 @@ export default function NewGroup() {
                     onChange={(event) => setInstanceCount(event.target.value)}
                   />
                   <p className="field__hint">
-                    {config.instance_count.min}–{config.instance_count.max} identical servers
+                    {config.instance_count.min} to {config.instance_count.max} identical servers
                   </p>
                 </div>
 
@@ -153,7 +150,7 @@ export default function NewGroup() {
                     onChange={(event) => setVolumeGb(event.target.value)}
                   />
                   <p className="field__hint">
-                    gp3 root volume, {config.volume_gb.min}–{config.volume_gb.max} GB
+                    gp3 root volume, {config.volume_gb.min} to {config.volume_gb.max} GB
                   </p>
                 </div>
               </>
@@ -165,7 +162,7 @@ export default function NewGroup() {
           <div className="section__head">
             <h2>Inbound rules</h2>
             <p className="faint">
-              Port 22 is how Ansible reaches the server. Add any service ports you want reachable.
+              Port 22 is used by Ansible. Add any other ports you need.
             </p>
           </div>
           <div className="stack">
@@ -214,7 +211,7 @@ export default function NewGroup() {
         <section className="section">
           <div className="section__head">
             <h2>Profiles</h2>
-            <p className="faint">Each selected profile runs as an Ansible role on every server.</p>
+            <p className="faint">Checked profiles are installed on every instance.</p>
           </div>
           <ProfileForm onChange={setSelection} />
         </section>
