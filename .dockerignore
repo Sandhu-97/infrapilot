@@ -1,3 +1,5 @@
 .git
 backend/.venv
 frontend/node_modules
+terraform/.terraform
+**/__pycache__
