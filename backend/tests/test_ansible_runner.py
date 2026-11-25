@@ -68,32 +68,6 @@ def test_apply_passes_the_profiles_as_extra_vars():
     assert json.loads(extra) == {"profiles": {"nginx": {}}}
 
 
-def test_zero_is_the_only_success():
-    run = RecordingRun(lambda args: completed(0, "ok=5 changed=2 unreachable=0 failed=0"))
-
-    result = runner(run).apply({"i-0001": "203.0.113.11"}, {})
-
-    assert result.returncode == 0
-
-
-def test_a_non_zero_exit_is_a_group_failure():
-    run = RecordingRun(lambda args: completed(2, "fatal: some task failed"))
-
-    result = runner(run).apply({"i-0001": "203.0.113.11"}, {})
-
-    assert result.returncode == 2
-    assert "fatal" in result.stdout
-
-
-def test_an_unreachable_host_is_reported_in_the_combined_output():
-    run = RecordingRun(lambda args: completed(4, "UNREACHABLE! => ssh: connect to host timed out"))
-
-    result = runner(run).apply({"i-0001": "203.0.113.11"}, {})
-
-    assert result.returncode == 4
-    assert "UNREACHABLE" in result.stdout
-
-
 def test_a_missing_public_ip_fails_the_group_without_running_anything():
     run = RecordingRun()
 

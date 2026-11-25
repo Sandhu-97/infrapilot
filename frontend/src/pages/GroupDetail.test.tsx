@@ -92,24 +92,13 @@ it("shows every instance with its state and address", async () => {
   expect(screen.getByText("stopped")).toBeTruthy();
 });
 
-it("directs the user to the unified latest job log", async () => {
-  stubApi(() => json(group()));
-
-  renderPage();
-
-  expect(await screen.findByText("The Ansible output is in the job log.")).toBeTruthy();
-  expect(screen.getByRole("link", { name: /latest job log/i }).getAttribute("href")).toBe(
-    "/jobs/job-1",
-  );
-  expect(screen.queryByText("Last run")).toBeNull();
-});
-
 it("links back to the dashboard and to the latest job log", async () => {
   stubApi(() => json(group()));
 
   renderPage();
 
-  expect((await screen.findByRole("link", { name: /back/i })).getAttribute("href")).toBe("/");
+  expect(await screen.findByText("The Ansible output is in the job log.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: /back/i }).getAttribute("href")).toBe("/");
   expect(screen.getByRole("link", { name: /latest job log/i }).getAttribute("href")).toBe(
     "/jobs/job-1",
   );

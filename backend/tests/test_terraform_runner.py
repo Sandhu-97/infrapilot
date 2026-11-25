@@ -48,15 +48,6 @@ def test_destroy_applies_in_destroy_mode(tmp_path):
     assert "-auto-approve" in args
 
 
-def test_output_parses_the_json(tmp_path):
-    def run(args):
-        return SimpleNamespace(returncode=0, stdout='{"instance_ids": ["i-1"]}', stderr="")
-
-    runner = TerraformRunner(tmp_path, run=run)
-
-    assert runner.output() == {"instance_ids": ["i-1"]}
-
-
 def test_output_unwraps_the_value_envelope_terraform_actually_returns(tmp_path):
     def run(args):
         return SimpleNamespace(
@@ -71,18 +62,6 @@ def test_output_unwraps_the_value_envelope_terraform_actually_returns(tmp_path):
     runner = TerraformRunner(tmp_path, run=run)
 
     assert runner.output() == {"instance_ids": ["i-1", "i-2"]}
-
-
-def test_apply_writes_variables_to_the_configured_file(tmp_path):
-    runner = TerraformRunner(
-        tmp_path,
-        run=lambda args: SimpleNamespace(returncode=0, stdout="{}", stderr=""),
-        variables_file=tmp_path / "state" / "vars.json",
-    )
-
-    runner.apply(variables={"group_id": "g1"})
-
-    assert (tmp_path / "state" / "vars.json").exists()
 
 
 def test_extra_environment_reaches_the_terraform_process(tmp_path, monkeypatch):

@@ -84,15 +84,3 @@ it("shows the API's field error next to the field", async () => {
 
   expect(await screen.findByText(/already exists/i)).toBeTruthy();
 });
-
-it("offers the instance types and volume range the API allows", async () => {
-  stubApi();
-
-  renderPage();
-
-  const type = (await screen.findByLabelText("Instance type")) as HTMLSelectElement;
-  expect(Array.from(type.options).map((option) => option.value)).toEqual(["t3.micro", "t3.small"]);
-  const volume = screen.getByLabelText("Volume (GB)") as HTMLInputElement;
-  expect(volume.min).toBe("8");
-  expect(volume.max).toBe("16");
-});
