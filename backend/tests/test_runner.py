@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from app.services.recovery import fail_latest_active
+from app.services.pipelines import fail_latest_active
 from app.services.runner import JobRunner
 from tests.test_groups_api import payload
 

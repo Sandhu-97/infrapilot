@@ -5,8 +5,46 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.models import Group, Instance, Job
-from app.services.joblog import log_line
 from app.services.terraform_runner import TerraformRunner
+
+
+def log_line(session: Session, job_id: str, message: str) -> None:
+    """Append one line to the job's log and commit, so a poller sees it immediately."""
+    job = session.get(Job, job_id)
+    job.log = (job.log or "") + message.rstrip("\n") + "\n"
+    session.commit()
+
+
+GROUP_STATUS_AFTER_FAILURE = {
+    "provision": "failed",
+    "rerun": "active",
+    "destroy": "active",
+}
+
+
+def fail_latest_active(
+    session_factory: sessionmaker[Session], group_id: str, job_type: str, message: str
+) -> bool:
+    """Mark the group's newest queued/running job of this type as failed."""
+    with session_factory() as session:
+        job = session.scalar(
+            select(Job)
+            .where(
+                Job.group_id == group_id,
+                Job.type == job_type,
+                Job.status.in_(("queued", "running")),
+            )
+            .order_by(Job.created_at.desc())
+        )
+        if job is None:
+            return False
+
+        job.status = "failed"
+        group = session.get(Group, job.group_id)
+        if group is not None and group.status != "destroyed":
+            group.status = GROUP_STATUS_AFTER_FAILURE.get(job.type, "failed")
+        log_line(session, job.id, message)
+        return True
 
 
 def _state_path(settings: Settings, group_id: str) -> Path:

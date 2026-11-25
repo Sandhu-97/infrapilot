@@ -5,10 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.api import as_utc
-from app.db import get_session
-from app.models import Group, Instance, Job
-from app.schemas import DestroyRequest, GroupCreate
-from app.services.guardrails import validate_group
+from app.models import Group, Instance, Job, get_session
+from app.schemas import DestroyRequest, GroupCreate, validate_group
 
 router = APIRouter()
 

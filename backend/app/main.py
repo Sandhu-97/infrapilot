@@ -16,11 +16,14 @@ from app.config import (
     VOLUME_GB_MIN,
     Settings,
 )
-from app.db import make_engine, make_session_factory
-from app.models import Base
+from app.models import Base, make_engine, make_session_factory
 from app.services.ansible_runner import AnsibleRunner
-from app.services.pipelines import destroy_group, provision_group, rerun_group
-from app.services.recovery import fail_latest_active
+from app.services.pipelines import (
+    destroy_group,
+    fail_latest_active,
+    provision_group,
+    rerun_group,
+)
 from app.services.runner import TASK_JOB_TYPES, JobRunner
 
 
