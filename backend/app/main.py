@@ -7,14 +7,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.groups import router as groups_router
 from app.api.jobs import router as jobs_router
-from app.config import (
-    ALLOWED_INSTANCE_TYPES,
-    INSTANCE_COUNT_MAX,
-    INSTANCE_COUNT_MIN,
-    VOLUME_GB_MAX,
-    VOLUME_GB_MIN,
-    Settings,
-)
+from app.config import Settings
 from app.models import Base, make_engine, make_session_factory
 from app.services.ansible_runner import AnsibleRunner
 from app.services.pipelines import (
@@ -98,15 +91,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
-
-    @app.get("/api/config")
-    def config() -> dict:
-        return {
-            "region": settings.aws_region,
-            "allowed_instance_types": list(ALLOWED_INSTANCE_TYPES),
-            "instance_count": {"min": INSTANCE_COUNT_MIN, "max": INSTANCE_COUNT_MAX},
-            "volume_gb": {"min": VOLUME_GB_MIN, "max": VOLUME_GB_MAX},
-        }
 
     return app
 

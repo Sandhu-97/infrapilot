@@ -2,20 +2,18 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import StatusPill from "../components/StatusPill";
-import { getConfig, getGroups, type Config, type GroupSummary } from "../lib/api";
+import { getGroups, type GroupSummary } from "../lib/api";
 import { formatWhen } from "../lib/format";
 
+const REGION = "ap-southeast-2";
+
 export default function Dashboard() {
-  const [config, setConfig] = useState<Config | null>(null);
   const [groups, setGroups] = useState<GroupSummary[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    Promise.all([getConfig(), getGroups()])
-      .then(([nextConfig, nextGroups]) => {
-        setConfig(nextConfig);
-        setGroups(nextGroups);
-      })
+    getGroups()
+      .then(setGroups)
       .catch(() => setFailed(true));
   }, []);
 
@@ -34,7 +32,7 @@ export default function Dashboard() {
       <header className="page-head">
         <div className="page-head__title">
           <h1>Groups</h1>
-          <p className="muted">{config ? `Region ${config.region}` : "Loading..."}</p>
+          <p className="muted">Region {REGION}</p>
         </div>
         <div className="page-head__actions">
           <Link className="btn btn--primary" to="/groups/new">

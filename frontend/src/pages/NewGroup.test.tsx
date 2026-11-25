@@ -11,25 +11,14 @@ vi.mock("react-router-dom", async (importOriginal) => {
 
 import NewGroup from "./NewGroup";
 
-const config = {
-  region: "eu-central-1",
-  allowed_instance_types: ["t3.micro", "t3.small"],
-  instance_count: { min: 1, max: 5 },
-  volume_gb: { min: 8, max: 16 },
-};
-
 function stubApi(onPost?: (body: unknown) => Response) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string, init?: RequestInit) => {
+    vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === "POST" && onPost) {
         return onPost(JSON.parse(String(init.body)));
       }
-      const path = new URL(url, "http://api").pathname;
-      const routes: Record<string, unknown> = {
-        "/api/config": config,
-      };
-      return new Response(JSON.stringify(routes[path]), { status: 200 });
+      return new Response(JSON.stringify({}), { status: 200 });
     }),
   );
 }

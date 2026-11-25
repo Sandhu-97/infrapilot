@@ -4,13 +4,6 @@ import { MemoryRouter } from "react-router-dom";
 
 import Dashboard from "./Dashboard";
 
-const config = {
-  region: "eu-central-1",
-  allowed_instance_types: ["t3.micro", "t3.small"],
-  instance_count: { min: 1, max: 5 },
-  volume_gb: { min: 8, max: 16 },
-};
-
 const group = {
   id: "6f1c2d3e-0000-4000-8000-000000000000",
   name: "lab",
@@ -46,7 +39,7 @@ afterEach(() => {
 });
 
 it("lists groups with their status and links into the group view", async () => {
-  stubApi({ "/api/config": config, "/api/groups": [group] });
+  stubApi({ "/api/groups": [group] });
 
   renderPage();
 
@@ -54,11 +47,11 @@ it("lists groups with their status and links into the group view", async () => {
   expect(link.getAttribute("href")).toBe(`/groups/${group.id}`);
   expect(screen.getByText(/provisioning/i)).toBeTruthy();
   expect(screen.getByText(/2 instances/i)).toBeTruthy();
-  expect(screen.getByText(/eu-central-1/)).toBeTruthy();
+  expect(screen.getByText(/ap-southeast-2/)).toBeTruthy();
 });
 
 it("shows an empty state with a call to action when there are no groups", async () => {
-  stubApi({ "/api/config": config, "/api/groups": [] });
+  stubApi({ "/api/groups": [] });
 
   renderPage();
 

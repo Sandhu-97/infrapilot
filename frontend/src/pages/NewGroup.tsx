@@ -1,41 +1,31 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import ProfileForm from "../components/ProfileForm";
 import {
   ApiError,
   createGroup,
-  getConfig,
-  type Config,
   type InboundRule,
   type ProfileSelection,
 } from "../lib/api";
 
 const SSH_RULE: InboundRule = { port: 22, cidr: "0.0.0.0/0" };
 const WEB_RULE: InboundRule = { port: 80, cidr: "0.0.0.0/0" };
+const REGION = "ap-southeast-2";
+const INSTANCE_TYPES = ["t3.micro", "t3.small"];
+const INSTANCE_COUNT = { min: 1, max: 5 };
+const VOLUME_GB = { min: 8, max: 16 };
 
 export default function NewGroup() {
   const navigate = useNavigate();
-  const [config, setConfig] = useState<Config | null>(null);
   const [name, setName] = useState("");
-  const [instanceType, setInstanceType] = useState("");
-  const [instanceCount, setInstanceCount] = useState("1");
-  const [volumeGb, setVolumeGb] = useState("8");
+  const [instanceType, setInstanceType] = useState(INSTANCE_TYPES[0]);
+  const [instanceCount, setInstanceCount] = useState(String(INSTANCE_COUNT.min));
+  const [volumeGb, setVolumeGb] = useState(String(VOLUME_GB.min));
   const [rules, setRules] = useState<InboundRule[]>([SSH_RULE, WEB_RULE]);
   const [selection, setSelection] = useState<ProfileSelection>({});
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    getConfig()
-      .then((nextConfig) => {
-        setConfig(nextConfig);
-        setInstanceType(nextConfig.allowed_instance_types[0] ?? "");
-        setVolumeGb(String(nextConfig.volume_gb.min));
-        setInstanceCount(String(nextConfig.instance_count.min));
-      })
-      .catch(() => setError({ message: "Could not load the form." }));
-  }, []);
 
   function updateRule(index: number, patch: Partial<InboundRule>) {
     setRules((current) =>
@@ -103,58 +93,54 @@ export default function NewGroup() {
               ) : null}
             </div>
 
-            {config ? (
-              <>
-                <div className="field">
-                  <label htmlFor="instance-type">Instance type</label>
-                  <select
-                    id="instance-type"
-                    className="select"
-                    value={instanceType}
-                    onChange={(event) => setInstanceType(event.target.value)}
-                  >
-                    {config.allowed_instance_types.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="field__hint">Region {config.region}</p>
-                </div>
+            <div className="field">
+              <label htmlFor="instance-type">Instance type</label>
+              <select
+                id="instance-type"
+                className="select"
+                value={instanceType}
+                onChange={(event) => setInstanceType(event.target.value)}
+              >
+                {INSTANCE_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {type}
+                  </option>
+                ))}
+              </select>
+              <p className="field__hint">Region {REGION}</p>
+            </div>
 
-                <div className="field">
-                  <label htmlFor="instance-count">Instance count</label>
-                  <input
-                    id="instance-count"
-                    className="input"
-                    type="number"
-                    min={config.instance_count.min}
-                    max={config.instance_count.max}
-                    value={instanceCount}
-                    onChange={(event) => setInstanceCount(event.target.value)}
-                  />
-                  <p className="field__hint">
-                    {config.instance_count.min} to {config.instance_count.max} identical servers
-                  </p>
-                </div>
+            <div className="field">
+              <label htmlFor="instance-count">Instance count</label>
+              <input
+                id="instance-count"
+                className="input"
+                type="number"
+                min={INSTANCE_COUNT.min}
+                max={INSTANCE_COUNT.max}
+                value={instanceCount}
+                onChange={(event) => setInstanceCount(event.target.value)}
+              />
+              <p className="field__hint">
+                {INSTANCE_COUNT.min} to {INSTANCE_COUNT.max} identical servers
+              </p>
+            </div>
 
-                <div className="field">
-                  <label htmlFor="volume">Volume (GB)</label>
-                  <input
-                    id="volume"
-                    className="input"
-                    type="number"
-                    min={config.volume_gb.min}
-                    max={config.volume_gb.max}
-                    value={volumeGb}
-                    onChange={(event) => setVolumeGb(event.target.value)}
-                  />
-                  <p className="field__hint">
-                    gp3 root volume, {config.volume_gb.min} to {config.volume_gb.max} GB
-                  </p>
-                </div>
-              </>
-            ) : null}
+            <div className="field">
+              <label htmlFor="volume">Volume (GB)</label>
+              <input
+                id="volume"
+                className="input"
+                type="number"
+                min={VOLUME_GB.min}
+                max={VOLUME_GB.max}
+                value={volumeGb}
+                onChange={(event) => setVolumeGb(event.target.value)}
+              />
+              <p className="field__hint">
+                gp3 root volume, {VOLUME_GB.min} to {VOLUME_GB.max} GB
+              </p>
+            </div>
           </div>
         </section>
 

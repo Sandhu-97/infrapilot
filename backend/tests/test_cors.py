@@ -1,6 +1,6 @@
 def test_cors_preflight_from_the_web_origin_is_allowed(client):
     response = client.options(
-        "/api/config",
+        "/api/health",
         headers={
             "Origin": "http://localhost:3000",
             "Access-Control-Request-Method": "GET",
@@ -13,7 +13,7 @@ def test_cors_preflight_from_the_web_origin_is_allowed(client):
 
 def test_cors_does_not_allow_a_foreign_origin(client):
     response = client.options(
-        "/api/config",
+        "/api/health",
         headers={
             "Origin": "https://evil.example.com",
             "Access-Control-Request-Method": "GET",

@@ -1,12 +1,5 @@
 const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
-export type Config = {
-  region: string;
-  allowed_instance_types: string[];
-  instance_count: { min: number; max: number };
-  volume_gb: { min: number; max: number };
-};
-
 export type ProfileSelection = Record<string, Record<string, unknown>>;
 
 export type InboundRule = { port: number; cidr: string };
@@ -86,10 +79,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(message, field, jobId);
   }
   return response.json() as Promise<T>;
-}
-
-export function getConfig(): Promise<Config> {
-  return request<Config>("/api/config");
 }
 
 export function getGroups(): Promise<GroupSummary[]> {
