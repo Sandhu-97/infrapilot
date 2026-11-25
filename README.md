@@ -33,7 +33,9 @@ to run on all of them.
    | `AWS_DIR` | Host path to your `.aws` directory |
    | `SSH_DIR` | Host path to your `.ssh` directory |
 
-3. `docker compose up --build`, then open http://localhost:3000.
+3. `docker compose up --build` starts the api on port 8000.
+4. In another terminal: `cd frontend && npm install && npm run dev`, then open
+   http://localhost:3000.
 
 The api creates its tables on startup, so a schema change means running `docker compose down -v`
 first.
@@ -48,6 +50,12 @@ docker compose down -v        # also deletes groups, jobs and results
 ```
 
 ```
+cd frontend
+npm install                   # first run
+npm run dev                   # dashboard on http://localhost:3000
+```
+
+```
 backend\.venv\Scripts\python.exe -m pytest        # from backend/
 npm test                                          # from frontend/
 ```
@@ -56,7 +64,7 @@ npm test                                          # from frontend/
 
 ```
 backend/      FastAPI api, job runner, Terraform and Ansible runners
-frontend/     Vite + React dashboard
+frontend/     Vite + React dashboard, run with npm run dev
 ansible/      playbook with the seven profiles
 terraform/    root configuration
 ```

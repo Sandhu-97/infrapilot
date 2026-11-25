@@ -11,15 +11,5 @@ services:
       - "${SSH_DIR}:/root/.ssh:ro"
       - data:/data
 
-  web:
-    build:
-      context: ./frontend
-      args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
-    ports:
-      - "127.0.0.1:3000:80"
-    depends_on:
-      - api
-
 volumes:
   data:
