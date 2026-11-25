@@ -6,21 +6,6 @@ locals {
   short_id = substr(replace(var.group_id, "-", ""), 0, 8)
 }
 
-data "aws_ami" "ubuntu" {
-  most_recent = true
-  owners      = ["099720109477"]
-
-  filter {
-    name   = "name"
-    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
-  }
-
-  filter {
-    name   = "virtualization-type"
-    values = ["hvm"]
-  }
-}
-
 resource "aws_security_group" "this" {
   name        = "infrapilot-${local.short_id}"
   description = "InfraPilot group ${var.group_id}"
@@ -51,7 +36,8 @@ resource "aws_security_group" "this" {
 resource "aws_instance" "this" {
   count = var.instance_count
 
-  ami                         = data.aws_ami.ubuntu.id
+  # Ubuntu 24.04 in ap-southeast-2
+  ami                         = "ami-048c1a9eb63a67eed"
   instance_type               = var.instance_type
   subnet_id                   = var.subnet_id
   vpc_security_group_ids      = [aws_security_group.this.id]
