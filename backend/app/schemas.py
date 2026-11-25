@@ -9,7 +9,8 @@ from app.config import (
     VOLUME_GB_MAX,
     VOLUME_GB_MIN,
 )
-from app.services.profiles import PROFILES
+
+PROFILES = ("nginx", "java", "docker", "git", "node", "redis", "postgresql")
 
 
 class InboundRule(BaseModel):

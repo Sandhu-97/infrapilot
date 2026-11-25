@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "vite --port 3000",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "test": "vitest run"
   },
   "dependencies": {
     "react": "^19.1.0",

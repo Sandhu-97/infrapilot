@@ -1,8 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api import as_utc
-from app.models import Job, get_session
+from app.models import Job, as_utc, get_session
 
 router = APIRouter()
 

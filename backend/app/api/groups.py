@@ -4,8 +4,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.api import as_utc
-from app.models import Group, Instance, Job, get_session
+from app.models import Group, Instance, Job, as_utc, get_session
 from app.schemas import DestroyRequest, GroupCreate, validate_group
 
 router = APIRouter()
