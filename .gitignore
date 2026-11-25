@@ -20,3 +20,4 @@ crash.log
 
 # Tool state
 .commandcode/
+.codegraph/

@@ -31,9 +31,20 @@ one `ansible-playbook` against all instances and keeps the combined output in th
 
 ## Setup
 
-1. Follow [docs/aws-setup.md](docs/aws-setup.md): it creates the IAM identity and the key pair, and
-   lists every value to copy.
-2. `cp .env.example .env` and fill in those values.
+1. Create an IAM user with EC2 permissions and an EC2 key pair in the AWS console.
+2. `cp .env.example .env` and fill it in:
+
+   | Key | Where it comes from |
+   | --- | --- |
+   | `AWS_REGION` | Region of the VPC and key pair |
+   | `VPC_ID` | Existing VPC |
+   | `SUBNET_ID` | A public subnet in that VPC |
+   | `KEY_PAIR_NAME` | The key pair |
+   | `SSH_PRIVATE_KEY` | Path to the key inside the container, e.g. `/root/.ssh/lab.pem` |
+   | `SSH_USER` | `ubuntu` for Ubuntu AMIs |
+   | `AWS_DIR` | Host path to your `.aws` directory |
+   | `SSH_DIR` | Host path to your `.ssh` directory |
+
 3. `docker compose up --build`, then open http://localhost:3000.
 
 The api creates its tables on startup. **Schema changes mean wiping the volume:** run
@@ -60,11 +71,4 @@ backend/      FastAPI api, in-process job runner, Terraform and Ansible runners,
 frontend/     Vite + React dashboard, built to static files and served by nginx
 ansible/      playbook with the seven profiles
 terraform/    root configuration (local backend)
-docs/         runbook, architecture, decisions
 ```
-
-## Documentation
-
-- [Architecture](docs/architecture.md) — how a run works, failure semantics, adding a profile.
-- [AWS setup](docs/aws-setup.md) — IAM, key pair, `.env` mapping, first-run troubleshooting.
-- [Decisions](docs/decisions.md) — what was chosen and why, plus the one open item.
