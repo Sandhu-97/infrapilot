@@ -11,7 +11,6 @@ dependencies = [
     "uvicorn",
     "pydantic-settings",
     "sqlalchemy",
-    "jsonschema",
 ]
 
 [project.optional-dependencies]

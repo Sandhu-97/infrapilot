@@ -7,19 +7,6 @@ export type Config = {
   volume_gb: { min: number; max: number };
 };
 
-export type SchemaProperty = {
-  type: string;
-  enum?: string[];
-  default?: unknown;
-  minimum?: number;
-  maximum?: number;
-};
-
-export type Profile = {
-  name: string;
-  schema: { type: string; properties: Record<string, SchemaProperty> };
-};
-
 export type ProfileSelection = Record<string, Record<string, unknown>>;
 
 export type InboundRule = { port: number; cidr: string };
@@ -103,10 +90,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function getConfig(): Promise<Config> {
   return request<Config>("/api/config");
-}
-
-export function getProfiles(): Promise<Profile[]> {
-  return request<Profile[]>("/api/profiles");
 }
 
 export function getGroups(): Promise<GroupSummary[]> {

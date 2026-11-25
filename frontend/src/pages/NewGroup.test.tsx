@@ -18,16 +18,6 @@ const config = {
   volume_gb: { min: 8, max: 16 },
 };
 
-const profiles = [
-  {
-    name: "nginx",
-    schema: {
-      type: "object",
-      properties: {},
-    },
-  },
-];
-
 function stubApi(onPost?: (body: unknown) => Response) {
   vi.stubGlobal(
     "fetch",
@@ -38,7 +28,6 @@ function stubApi(onPost?: (body: unknown) => Response) {
       const path = new URL(url, "http://api").pathname;
       const routes: Record<string, unknown> = {
         "/api/config": config,
-        "/api/profiles": profiles,
       };
       return new Response(JSON.stringify(routes[path]), { status: 200 });
     }),

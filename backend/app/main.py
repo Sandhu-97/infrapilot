@@ -5,7 +5,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.catalog import router as catalog_router
 from app.api.groups import router as groups_router
 from app.api.jobs import router as jobs_router
 from app.config import (
@@ -80,7 +79,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.include_router(catalog_router, prefix="/api")
     app.include_router(groups_router, prefix="/api")
     app.include_router(jobs_router, prefix="/api")
 

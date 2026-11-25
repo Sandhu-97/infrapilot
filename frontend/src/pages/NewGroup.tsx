@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import ProfileForm, { type ProfileSelection } from "../components/ProfileForm";
+import ProfileForm from "../components/ProfileForm";
 import {
   ApiError,
   createGroup,
   getConfig,
-  getProfiles,
   type Config,
   type InboundRule,
-  type Profile,
+  type ProfileSelection,
 } from "../lib/api";
 
 const SSH_RULE: InboundRule = { port: 22, cidr: "0.0.0.0/0" };
@@ -18,7 +17,6 @@ const WEB_RULE: InboundRule = { port: 80, cidr: "0.0.0.0/0" };
 export default function NewGroup() {
   const navigate = useNavigate();
   const [config, setConfig] = useState<Config | null>(null);
-  const [profiles, setProfiles] = useState<Profile[]>([]);
   const [name, setName] = useState("");
   const [instanceType, setInstanceType] = useState("");
   const [instanceCount, setInstanceCount] = useState("1");
@@ -29,10 +27,9 @@ export default function NewGroup() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    Promise.all([getConfig(), getProfiles()])
-      .then(([nextConfig, nextProfiles]) => {
+    getConfig()
+      .then((nextConfig) => {
         setConfig(nextConfig);
-        setProfiles(nextProfiles as Profile[]);
         setInstanceType(nextConfig.allowed_instance_types[0] ?? "");
         setVolumeGb(String(nextConfig.volume_gb.min));
         setInstanceCount(String(nextConfig.instance_count.min));
@@ -219,7 +216,7 @@ export default function NewGroup() {
             <h2>Profiles</h2>
             <p className="faint">Each selected profile runs as an Ansible role on every server.</p>
           </div>
-          <ProfileForm profiles={profiles} onChange={setSelection} />
+          <ProfileForm onChange={setSelection} />
         </section>
 
         {error && error.field !== "name" ? (

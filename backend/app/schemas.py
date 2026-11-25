@@ -1,6 +1,5 @@
 import ipaddress
 
-from jsonschema import Draft202012Validator
 from pydantic import BaseModel, Field
 
 from app.config import (
@@ -53,18 +52,17 @@ def validate_group(body: GroupCreate) -> tuple[str, str] | None:
             return (f"inbound_rules.{index}.cidr", "not a valid CIDR block")
 
     for name, params in body.profiles.items():
-        profile = PROFILES.get(name)
-        if profile is None:
+        if name not in PROFILES:
             return (f"profiles.{name}", "unknown profile")
 
-        errors = sorted(
-            Draft202012Validator(profile).iter_errors(params),
-            key=lambda error: list(error.path),
-        )
-        if errors:
-            error = errors[0]
-            suffix = ".".join(str(part) for part in error.path)
-            field = f"profiles.{name}.{suffix}" if suffix else f"profiles.{name}"
-            return (field, error.message)
+        if name != "java":
+            if params:
+                return (f"profiles.{name}", "this profile takes no settings")
+            continue
+
+        if set(params) - {"version"}:
+            return (f"profiles.{name}", "unknown setting")
+        if params.get("version", "21") not in ("17", "21"):
+            return ("profiles.java.version", "version must be 17 or 21")
 
     return None

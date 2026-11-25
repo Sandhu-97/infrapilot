@@ -1,145 +1,65 @@
-import { useState, type ChangeEvent } from "react";
+import { useState } from "react";
 
-export type SchemaProperty = {
-  type: string;
-  enum?: string[];
-  default?: unknown;
-  minimum?: number;
-  maximum?: number;
-};
+import { type ProfileSelection } from "../lib/api";
 
-export type Profile = {
-  name: string;
-  schema: { type: string; properties: Record<string, SchemaProperty> };
-};
-
-export type ProfileSelection = Record<string, Record<string, unknown>>;
+const PROFILES = ["nginx", "java", "docker", "git", "node", "redis", "postgresql"];
 
 type Props = {
-  profiles: Profile[];
-  initialValue?: ProfileSelection;
   onChange: (next: ProfileSelection) => void;
 };
 
-function humanize(key: string): string {
-  const words = key.replace(/_/g, " ");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-function defaultsFor(profile: Profile): Record<string, unknown> {
-  const defaults: Record<string, unknown> = {};
-  for (const [key, property] of Object.entries(profile.schema.properties)) {
-    defaults[key] = property.default;
-  }
-  return defaults;
-}
-
-function coerce(property: SchemaProperty, raw: string): unknown {
-  if (property.type === "integer" || property.type === "number") {
-    return raw === "" ? null : Number(raw);
-  }
-  if (property.type === "array") {
-    return raw === ""
-      ? []
-      : raw
-          .split(",")
-          .map((item) => item.trim())
-          .filter((item) => item !== "");
-  }
-  return raw;
-}
-
-export default function ProfileForm({ profiles, initialValue = {}, onChange }: Props) {
-  const [value, setValue] = useState<ProfileSelection>(initialValue);
+export default function ProfileForm({ onChange }: Props) {
+  const [selection, setSelection] = useState<ProfileSelection>({});
 
   function emit(next: ProfileSelection) {
-    setValue(next);
+    setSelection(next);
     onChange(next);
   }
 
-  function toggle(profile: Profile, event: ChangeEvent<HTMLInputElement>) {
-    const next = { ...value };
-    if (event.target.checked) {
-      next[profile.name] = value[profile.name] ?? defaultsFor(profile);
+  function toggle(name: string, checked: boolean) {
+    const next = { ...selection };
+    if (checked) {
+      next[name] = name === "java" ? { version: "21" } : {};
     } else {
-      delete next[profile.name];
+      delete next[name];
     }
     emit(next);
   }
 
-  function setField(profile: Profile, key: string, property: SchemaProperty, raw: string) {
-    emit({
-      ...value,
-      [profile.name]: {
-        ...(value[profile.name] ?? defaultsFor(profile)),
-        [key]: coerce(property, raw),
-      },
-    });
-  }
-
   return (
     <div className="stack">
-      {profiles.map((profile) => {
-        const selected = profile.name in value;
+      {PROFILES.map((name) => (
+        <fieldset key={name}>
+          <legend className="sr-only">{name}</legend>
+          <label className="checkline">
+            <input
+              type="checkbox"
+              checked={name in selection}
+              onChange={(event) => toggle(name, event.target.checked)}
+            />
+            {name}
+          </label>
 
-        return (
-          <fieldset key={profile.name}>
-            <legend className="sr-only">{profile.name}</legend>
-            <label className="checkline">
-              <input
-                type="checkbox"
-                checked={selected}
-                onChange={(event) => toggle(profile, event)}
-              />
-              {profile.name}
-            </label>
-
-            {selected ? (
-              <div className="form-grid">
-                {Object.entries(profile.schema.properties).map(([key, property]) => {
-                  const fieldId = `${profile.name}-${key}`;
-                  const current = value[profile.name]?.[key];
-                  // list fields stay uncontrolled so a trailing comma survives typing
-                  const isList = property.type === "array";
-
-                  return (
-                    <div className="field" key={key}>
-                      <label htmlFor={fieldId}>{humanize(key)}</label>
-                      {property.enum ? (
-                        <select
-                          id={fieldId}
-                          className="select"
-                          value={String(current ?? "")}
-                          onChange={(event) =>
-                            setField(profile, key, property, event.target.value)
-                          }
-                        >
-                          {property.enum.map((option) => (
-                            <option key={option} value={option}>
-                              {option}
-                            </option>
-                          ))}
-                        </select>
-                      ) : (
-                        <input
-                          id={fieldId}
-                          className="input"
-                          type={property.type === "integer" ? "number" : "text"}
-                          value={isList ? undefined : String(current ?? "")}
-                          defaultValue={isList ? String(current ?? "") : undefined}
-                          onChange={(event) =>
-                            setField(profile, key, property, event.target.value)
-                          }
-                        />
-                      )}
-                    </div>
-                  );
-                })}
+          {name === "java" && name in selection ? (
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="java-version">Version</label>
+                <select
+                  id="java-version"
+                  className="select"
+                  value={String(selection.java.version ?? "21")}
+                  onChange={(event) =>
+                    emit({ ...selection, java: { version: event.target.value } })
+                  }
+                >
+                  <option value="17">17</option>
+                  <option value="21">21</option>
+                </select>
               </div>
-            ) : null}
-          </fieldset>
-        );
-      })}
+            </div>
+          ) : null}
+        </fieldset>
+      ))}
     </div>
   );
 }
