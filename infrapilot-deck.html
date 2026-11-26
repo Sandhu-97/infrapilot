@@ -1,0 +1,1994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InfraPilot — Technical Walkthrough</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23f3f1ea'/%3E%3Crect x='18' y='18' width='24' height='64' fill='%2310202b'/%3E%3Crect x='58' y='18' width='24' height='64' fill='%230f766e'/%3E%3C/svg%3E">
+
+    <!-- Typography: Instrument Sans for the deck, JetBrains Mono for code and identifiers -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400..700;1,400..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        /* ===========================================
+           MANDATORY FIXED-STAGE BASE (viewport-base.css)
+           Slides are authored at 1920x1080 and scaled as a whole.
+           =========================================== */
+
+        /* 1. Lock the browser viewport */
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        /* 2. Full-window deck viewport */
+        .deck-viewport {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            background: var(--stage-bg, #000);
+        }
+
+        /* 3. Fixed 16:9 design canvas.
+           JavaScript sets transform: translate(...) scale(...). */
+        .deck-stage {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            transform-origin: 0 0;
+            background: var(--slide-bg, #fff);
+        }
+
+        /* 4. Slides stack inside the fixed stage.
+           Content must be laid out at 1920x1080, not reflowed per device. */
+        .slide {
+            position: absolute;
+            inset: 0;
+            width: 1920px;
+            height: 1080px;
+            overflow: hidden;
+            display: block;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            background: var(--slide-bg, #fff);
+        }
+
+        .slide.active,
+        .slide.visible {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+            z-index: 1;
+        }
+
+        /* 5. Keep media inside authored slide bounds */
+        img,
+        video,
+        canvas,
+        svg {
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        /* 6. Presentation chrome stays outside the slide design system */
+        .deck-controls {
+            position: fixed;
+            left: 50%;
+            bottom: 22px;
+            transform: translateX(-50%);
+            z-index: 1000;
+        }
+
+        /* 7. Print one fixed-size slide per page */
+        @media print {
+            html,
+            body {
+                width: 1920px;
+                height: auto;
+                overflow: visible;
+                background: #fff;
+            }
+
+            .deck-viewport {
+                position: static;
+                overflow: visible;
+                background: #fff;
+            }
+
+            .deck-stage {
+                position: static;
+                width: auto;
+                height: auto;
+                transform: none !important;
+                background: none;
+            }
+
+            .slide {
+                position: relative;
+                display: block !important;
+                visibility: visible !important;
+                opacity: 1 !important;
+                pointer-events: auto !important;
+                width: 1920px;
+                height: 1080px;
+                break-after: page;
+                page-break-after: always;
+            }
+
+            .slide:last-child {
+                break-after: auto;
+                page-break-after: auto;
+            }
+
+            .deck-controls {
+                display: none !important;
+            }
+        }
+
+        /* 8. Reduced motion */
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                animation-duration: 0.01ms !important;
+                transition-duration: 0.2s !important;
+            }
+        }
+
+        /* ===========================================
+           THEME — technical blueprint on warm paper
+           =========================================== */
+        :root {
+            --stage-bg: #0b141b;
+            --slide-bg: #f3f1ea;
+            --panel: #fbfaf5;
+            --panel-2: #eae7dd;
+            --ink: #10202b;
+            --ink-soft: #3f4f59;
+            --muted: #78848b;
+            --line: #d2cec2;
+            --line-strong: #a7a295;
+            --accent: #0f766e;
+            --accent-bright: #17a394;
+            --accent-wash: #dcebe7;
+
+            --red: #b44a3e;
+            --amber: #a36a24;
+            --green: #2f6f4f;
+
+            --sans: 'Instrument Sans', 'Helvetica Neue', sans-serif;
+            --mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        /* ===========================================
+           BASE / SLIDE SURFACE
+           =========================================== */
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: var(--sans);
+            color: var(--ink);
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }
+
+        .slide {
+            background: var(--slide-bg);
+            color: var(--ink);
+            font-family: var(--sans);
+        }
+
+        /* Faint engineering grid. Purely atmospheric. */
+        .slide::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(to right, rgba(16, 32, 43, 0.042) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(16, 32, 43, 0.042) 1px, transparent 1px);
+            background-size: 64px 64px;
+            opacity: 0.62;
+            pointer-events: none;
+        }
+
+        /* Soft accent atmosphere in the top-right corner. */
+        .slide::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 620px;
+            height: 620px;
+            background: radial-gradient(circle at top right, rgba(15, 118, 110, 0.10), transparent 64%);
+            pointer-events: none;
+        }
+
+        .slide-inner {
+            position: absolute;
+            inset: 0;
+            z-index: 1;
+            padding: 88px 120px 120px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Thin rule with a small accent square. No extra words. */
+        .top-rule {
+            position: absolute;
+            top: 44px;
+            left: 120px;
+            right: 120px;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin: 0;
+            flex: none;
+        }
+
+        .top-rule::before {
+            content: "";
+            width: 10px;
+            height: 10px;
+            background: var(--accent);
+            flex: none;
+        }
+
+        .top-rule::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: var(--line);
+        }
+
+        .slide-footer {
+            position: absolute;
+            left: 120px;
+            right: 120px;
+            bottom: 42px;
+            z-index: 2;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            border-top: 1px solid var(--line);
+            padding-top: 14px;
+            font-family: var(--mono);
+            font-size: 20px;
+            letter-spacing: 0.12em;
+            color: var(--muted);
+        }
+
+        /* ===========================================
+           TYPOGRAPHY
+           =========================================== */
+        h1, h2, h3, h4, p {
+            margin: 0;
+        }
+
+        h1 {
+            font-size: 220px;
+            line-height: 0.86;
+            letter-spacing: -0.07em;
+            font-weight: 600;
+        }
+
+        h2 {
+            font-size: 78px;
+            line-height: 1.02;
+            letter-spacing: -0.045em;
+            word-spacing: 0.05em;
+            font-weight: 600;
+        }
+
+        h3 {
+            font-size: 40px;
+            line-height: 1.12;
+            letter-spacing: -0.03em;
+            font-weight: 600;
+        }
+
+        .mono {
+            font-family: var(--mono);
+        }
+
+        .display-2 {
+            font-size: 86px;
+            line-height: 1.02;
+            letter-spacing: -0.05em;
+            word-spacing: 0.05em;
+            font-weight: 600;
+        }
+
+        .lead {
+            font-size: 32px;
+            line-height: 1.4;
+            letter-spacing: -0.015em;
+            color: var(--ink-soft);
+        }
+
+        .kicker {
+            font-family: var(--mono);
+            font-size: 18px;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+            color: var(--accent);
+        }
+
+        /* ===========================================
+           SHARED COMPONENTS
+           =========================================== */
+        .bullet-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 26px;
+        }
+
+        .bullet {
+            display: flex;
+            align-items: flex-start;
+            gap: 18px;
+            font-size: 30px;
+            line-height: 1.35;
+            letter-spacing: -0.015em;
+            color: var(--ink-soft);
+        }
+
+        .bullet::before {
+            content: "";
+            width: 14px;
+            height: 2px;
+            background: var(--accent);
+            margin-top: 0.66em;
+            flex: none;
+        }
+
+        .mono-line {
+            font-family: var(--mono);
+            font-size: 24px;
+            line-height: 1.55;
+            letter-spacing: -0.02em;
+        }
+
+        .code {
+            font-family: var(--mono);
+            font-size: 0.92em;
+            letter-spacing: -0.02em;
+        }
+
+        .status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            font-family: var(--mono);
+            font-size: 18px;
+            line-height: 1;
+            padding: 8px 12px;
+            border: 1px solid currentColor;
+            color: var(--accent);
+            background: transparent;
+        }
+
+        .status-pill::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            background: currentColor;
+            border-radius: 50%;
+        }
+
+        /* ===========================================
+           ENTRANCE ANIMATION
+           =========================================== */
+        .reveal {
+            opacity: 0;
+            transform: translateY(22px);
+            transition:
+                opacity 0.65s var(--ease-out-expo),
+                transform 0.65s var(--ease-out-expo);
+            transition-delay: var(--delay, 0s);
+        }
+
+        .slide.visible .reveal {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .draw {
+            stroke-dasharray: 900;
+            stroke-dashoffset: 900;
+            transition: stroke-dashoffset 1.4s var(--ease-out-expo) 0.25s;
+        }
+
+        .slide.visible .draw {
+            stroke-dashoffset: 0;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 0.35; transform: scale(1); }
+            50% { opacity: 0.9; transform: scale(1.05); }
+        }
+
+        /* ===========================================
+           SLIDE 1 — COVER
+           =========================================== */
+        .cover .slide-inner {
+            justify-content: center;
+            padding-top: 0;
+        }
+
+        .cover h1 {
+            font-size: 220px;
+            max-width: 1180px;
+        }
+
+        .cover-sub {
+            max-width: 880px;
+            margin-top: 38px;
+            font-size: 46px;
+            line-height: 1.16;
+            letter-spacing: -0.035em;
+            color: var(--ink-soft);
+        }
+
+        .cover-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            align-self: flex-start;
+            margin-top: 40px;
+            padding: 9px 14px;
+            border: 1px solid var(--line-strong);
+            font-family: var(--mono);
+            font-size: 17px;
+            letter-spacing: 0.08em;
+            color: var(--ink-soft);
+        }
+
+        .cover-tag::before {
+            content: "";
+            width: 7px;
+            height: 7px;
+            background: var(--accent);
+            border-radius: 50%;
+        }
+
+        .cover-motif {
+            position: absolute;
+            right: 74px;
+            top: 104px;
+            width: 560px;
+            height: 820px;
+            opacity: 0.92;
+            pointer-events: none;
+        }
+
+        .cover-motif svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        /* ===========================================
+           SLIDE 2 — PROBLEM
+           =========================================== */
+        .problem-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 0.95fr 1.05fr;
+            gap: 92px;
+            align-items: center;
+        }
+
+        .problem-grid h2 {
+            font-size: 88px;
+            max-width: 760px;
+        }
+
+        .problem-points {
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+            margin-top: 48px;
+        }
+
+        .problem-points .bullet {
+            font-size: 31px;
+            color: var(--ink-soft);
+        }
+
+        .compare {
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        .compare-panel {
+            border: 1px solid var(--line);
+            background: rgba(251, 250, 245, 0.76);
+            padding: 26px 30px 30px;
+        }
+
+        .compare-label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: var(--mono);
+            font-size: 16px;
+            letter-spacing: 0.12em;
+            color: var(--muted);
+        }
+
+        .compare-flow {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-top: 24px;
+        }
+
+        .mini-node {
+            border: 1px solid var(--line-strong);
+            background: var(--panel);
+            padding: 14px 17px;
+            font-family: var(--mono);
+            font-size: 18px;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+
+        .mini-node.accent {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .mini-arrow {
+            position: relative;
+            width: 38px;
+            height: 1px;
+            background: var(--line-strong);
+            flex: none;
+        }
+
+        .mini-arrow::after {
+            content: "";
+            position: absolute;
+            right: -1px;
+            top: -4px;
+            border-left: 7px solid var(--line-strong);
+            border-top: 4px solid transparent;
+            border-bottom: 4px solid transparent;
+        }
+
+        .mini-arrow.dashed {
+            background: repeating-linear-gradient(to right, var(--line-strong) 0 5px, transparent 5px 10px);
+        }
+
+        .mini-arrow.solid {
+            background: var(--accent);
+        }
+
+        .mini-arrow.solid::after {
+            border-left-color: var(--accent);
+        }
+
+        /* ===========================================
+           SLIDE 3 — WHAT IT DOES
+           =========================================== */
+        .feature-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 26px;
+            padding-top: 12px;
+        }
+
+        .feature-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 620px;
+            padding: 34px 34px 36px;
+            border: 1px solid var(--line);
+            background: rgba(251, 250, 245, 0.78);
+            position: relative;
+        }
+
+        .feature-card::before {
+            content: "";
+            position: absolute;
+            top: -1px;
+            left: -1px;
+            width: 70px;
+            height: 3px;
+            background: var(--accent);
+        }
+
+        .feature-label {
+            font-family: var(--mono);
+            font-size: 18px;
+            letter-spacing: 0.14em;
+            color: var(--accent);
+        }
+
+        .feature-visual {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 22px;
+            min-height: 300px;
+        }
+
+        .feature-caption {
+            font-size: 31px;
+            line-height: 1.24;
+            letter-spacing: -0.025em;
+            color: var(--ink);
+        }
+
+        .feature-caption-sub {
+            margin-top: 8px;
+            font-family: var(--mono);
+            font-size: 20px;
+            line-height: 1.3;
+            letter-spacing: -0.02em;
+            color: var(--muted);
+        }
+
+        .big-count {
+            font-size: 146px;
+            line-height: 0.85;
+            letter-spacing: -0.07em;
+            font-weight: 600;
+            color: var(--ink);
+        }
+
+        .server-row {
+            display: flex;
+            gap: 9px;
+        }
+
+        .server {
+            position: relative;
+            width: 38px;
+            height: 58px;
+            border: 1.5px solid var(--ink);
+            background: var(--slide-bg);
+        }
+
+        .server::before {
+            content: "";
+            position: absolute;
+            left: 7px;
+            right: 7px;
+            top: 13px;
+            height: 1px;
+            background: var(--line-strong);
+            box-shadow: 0 8px 0 var(--line-strong), 0 16px 0 var(--line-strong);
+        }
+
+        .server::after {
+            content: "";
+            position: absolute;
+            left: 7px;
+            bottom: 7px;
+            width: 5px;
+            height: 5px;
+            background: var(--accent);
+        }
+
+        .stack-tags {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 16px;
+        }
+
+        .tag {
+            border: 1px solid var(--line-strong);
+            background: var(--panel);
+            padding: 13px 18px;
+            font-family: var(--mono);
+            font-size: 25px;
+            line-height: 1;
+        }
+
+        .tag.accent {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .ssh-rail {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 6px;
+            font-family: var(--mono);
+            font-size: 14px;
+            color: var(--muted);
+        }
+
+        .ssh-rail::before,
+        .ssh-rail::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: var(--line);
+        }
+
+        .log-mock {
+            width: 100%;
+            border: 1px solid var(--line);
+            background: var(--ink);
+            color: #dcebe7;
+            padding: 16px 18px;
+            font-family: var(--mono);
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        .log-mock .ok { color: #8fd5c9; }
+        .log-mock .dim { color: #8a989d; }
+
+        /* ===========================================
+           SLIDE 4 — A RUN
+           =========================================== */
+        .run {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding-bottom: 24px;
+        }
+
+        .flow {
+            display: flex;
+            align-items: stretch;
+            width: 100%;
+        }
+
+        .step {
+            position: relative;
+            width: 286px;
+            min-height: 340px;
+            padding: 30px 34px 28px 48px;
+            background: var(--panel);
+            display: flex;
+            flex-direction: column;
+            gap: 22px;
+            margin-left: -18px;
+            clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%, 18px 50%);
+        }
+
+        .step:first-child {
+            margin-left: 0;
+            clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 50%, calc(100% - 18px) 100%, 0 100%);
+        }
+
+        .step:last-child {
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 18px 50%);
+        }
+
+        .step:nth-child(even) {
+            background: var(--panel-2);
+        }
+
+        .step-num {
+            font-family: var(--mono);
+            font-size: 18px;
+            letter-spacing: 0.12em;
+            color: var(--accent);
+        }
+
+        .step-text {
+            font-size: 28px;
+            line-height: 1.18;
+            letter-spacing: -0.025em;
+            color: var(--ink);
+        }
+
+        .step-text.mono {
+            font-family: var(--mono);
+            font-size: 20px;
+            line-height: 1.45;
+            letter-spacing: -0.03em;
+        }
+
+        .terminal-glyph {
+            position: absolute;
+            right: 120px;
+            bottom: 124px;
+            width: 68px;
+            height: 46px;
+            border: 1.5px solid var(--line-strong);
+            color: var(--accent);
+        }
+
+        .terminal-glyph::before {
+            content: "›_";
+            position: absolute;
+            left: 12px;
+            top: 9px;
+            font-family: var(--mono);
+            font-size: 18px;
+            letter-spacing: 0.04em;
+        }
+
+        /* ===========================================
+           SLIDE 5 — ARCHITECTURE
+           =========================================== */
+        .arch-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 560px 1fr;
+            gap: 74px;
+            align-items: center;
+        }
+
+        .arch-list {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .arch-list .lead-line {
+            font-size: 38px;
+            line-height: 1.2;
+            letter-spacing: -0.03em;
+            color: var(--ink);
+            padding-left: 22px;
+            border-left: 3px solid var(--accent);
+        }
+
+        .arch-list .line {
+            font-size: 27px;
+            line-height: 1.3;
+            letter-spacing: -0.015em;
+            color: var(--ink-soft);
+            padding-left: 22px;
+            border-left: 1px solid var(--line);
+        }
+
+        .arch-diagram {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .arch-stack {
+            width: 760px;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .arch-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 18px;
+            width: 100%;
+            min-height: 82px;
+            padding: 18px 24px;
+            border: 1px solid var(--line-strong);
+            background: var(--panel);
+        }
+
+        .arch-box .name {
+            font-size: 26px;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+            font-weight: 600;
+        }
+
+        .arch-box .meta {
+            font-family: var(--mono);
+            font-size: 17px;
+            line-height: 1.3;
+            color: var(--muted);
+            text-align: right;
+        }
+
+        .arch-arrow {
+            position: relative;
+            width: 1px;
+            height: 34px;
+            background: var(--line-strong);
+            align-self: center;
+        }
+
+        .arch-arrow::after {
+            content: "";
+            position: absolute;
+            left: -5px;
+            bottom: -1px;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 8px solid var(--line-strong);
+        }
+
+        .arch-split {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+            width: 100%;
+        }
+
+        .arch-split .arch-box {
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 6px;
+            min-height: 104px;
+        }
+
+        .arch-split .arch-box .meta {
+            text-align: left;
+        }
+
+        .arch-container {
+            position: relative;
+            width: 100%;
+            padding: 30px 24px 24px;
+            border: 1px dashed var(--line-strong);
+        }
+
+        /* ===========================================
+           SLIDE 7 — TERRAFORM
+           =========================================== */
+        .tf-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 70px;
+            align-items: center;
+        }
+
+        .tf-grid h2 {
+            font-size: 58px;
+            max-width: 720px;
+        }
+
+        .tf-points {
+            margin-top: 46px;
+        }
+
+        .code-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .code-card {
+            border: 1px solid var(--line-strong);
+            background: var(--panel);
+            padding: 24px 28px;
+        }
+
+        .code-label {
+            font-family: var(--mono);
+            font-size: 15px;
+            letter-spacing: 0.12em;
+            color: var(--accent);
+            margin-bottom: 14px;
+        }
+
+        .code-card code {
+            display: block;
+            font-family: var(--mono);
+            font-size: 22px;
+            line-height: 1.55;
+            letter-spacing: -0.02em;
+            color: var(--ink);
+            word-break: break-all;
+        }
+
+        .file-tree {
+            margin: 0;
+            font-family: var(--mono);
+            font-size: 22px;
+            line-height: 1.65;
+            letter-spacing: -0.02em;
+            color: var(--ink-soft);
+            white-space: pre;
+        }
+
+        .code-card code .dim {
+            color: var(--muted);
+        }
+
+        /* ===========================================
+           SLIDE 8 — ANSIBLE
+           =========================================== */
+        .ansible-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 0.9fr 1.1fr;
+            gap: 44px;
+            align-items: center;
+        }
+
+        .ansible-left {
+            text-align: center;
+        }
+
+        .ansible-left h2 {
+            font-size: 74px;
+            max-width: 680px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .profile-line {
+            margin-top: 28px;
+            margin-left: auto;
+            margin-right: auto;
+            font-family: var(--mono);
+            font-size: 22px;
+            line-height: 1.6;
+            letter-spacing: -0.02em;
+            color: var(--accent);
+            max-width: 760px;
+        }
+
+        .hub {
+            position: relative;
+            height: 650px;
+            width: 100%;
+            max-width: 760px;
+            margin-left: auto;
+        }
+
+        .hub-svg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .hub-center {
+            position: absolute;
+            left: 380px;
+            top: 325px;
+            transform: translate(-50%, -50%);
+            width: 172px;
+            height: 172px;
+            border: 1.5px solid var(--accent);
+            border-radius: 50%;
+            background: var(--panel);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: var(--mono);
+            font-size: 22px;
+            color: var(--accent);
+            box-shadow: 0 0 0 14px rgba(15, 118, 110, 0.06);
+            z-index: 2;
+        }
+
+        .chip {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            border: 1px solid var(--line-strong);
+            background: var(--panel);
+            padding: 10px 14px;
+            font-family: var(--mono);
+            font-size: 19px;
+            line-height: 1;
+            white-space: nowrap;
+            z-index: 3;
+        }
+
+        /* ===========================================
+           SLIDE 9 — RESULT / CONCLUSION
+           =========================================== */
+        .result-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 70px;
+            align-items: center;
+        }
+
+        .result-left h2 {
+            font-size: 74px;
+            max-width: 680px;
+        }
+
+        .result-points {
+            margin-top: 38px;
+        }
+
+        .result-stack {
+            width: 620px;
+            margin-left: auto;
+        }
+
+        /* ===========================================
+           SLIDE 10 — THANK YOU
+           =========================================== */
+        .thanks .slide-inner {
+            justify-content: center;
+        }
+
+        .thanks h1 {
+            font-size: 190px;
+        }
+
+        .thank-rule {
+            width: 72px;
+            height: 4px;
+            margin-top: 34px;
+            background: var(--accent);
+        }
+
+        .thank-sub {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-top: 30px;
+            padding-left: 24px;
+            border-left: 3px solid var(--accent);
+        }
+
+        .thank-name {
+            font-size: 34px;
+            line-height: 1.15;
+            font-weight: 600;
+            letter-spacing: -0.03em;
+        }
+
+        .thank-meta {
+            font-family: var(--mono);
+            font-size: 19px;
+            line-height: 1.6;
+            color: var(--ink-soft);
+        }
+
+        /* ===========================================
+           NOTES PANEL / PRESENTER UI
+           =========================================== */
+        .notes {
+            display: none;
+        }
+
+        .notes-hotzone {
+            position: fixed;
+            left: 0;
+            bottom: 0;
+            width: 96px;
+            height: 76px;
+            z-index: 3002;
+        }
+
+        .notes-toggle {
+            position: fixed;
+            left: 18px;
+            bottom: 18px;
+            z-index: 3001;
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            padding: 8px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(11, 20, 27, 0.92);
+            color: #d8d5cb;
+            font-family: var(--mono);
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .notes-toggle.show,
+        body.notes-open .notes-toggle {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        @media (hover: none) {
+            .notes-toggle {
+                opacity: 1;
+                pointer-events: auto;
+            }
+        }
+
+        .notes-toggle kbd {
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            padding: 2px 5px;
+            font-family: var(--mono);
+            font-size: 10px;
+            color: #8fd5c9;
+        }
+
+        .notes-panel {
+            position: fixed;
+            top: 0;
+            right: 0;
+            z-index: 3000;
+            width: min(460px, 92vw);
+            height: 100%;
+            padding: 38px 34px;
+            background: #0b141b;
+            color: #d8d5cb;
+            border-left: 1px solid rgba(255, 255, 255, 0.12);
+            transform: translateX(100%);
+            transition: transform 0.45s var(--ease-out-expo);
+            overflow-y: auto;
+        }
+
+        body.notes-open .notes-panel {
+            transform: translateX(0);
+        }
+
+        .notes-panel h2 {
+            font-family: var(--mono);
+            font-size: 14px;
+            font-weight: 500;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: #8fd5c9;
+            margin-bottom: 26px;
+        }
+
+        .notes-content {
+            font-size: 18px;
+            line-height: 1.65;
+            white-space: pre-wrap;
+            color: #d8d5cb;
+        }
+
+        .notes-close {
+            margin-top: 34px;
+            padding: 9px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: transparent;
+            color: #d8d5cb;
+            font-family: var(--mono);
+            font-size: 12px;
+            letter-spacing: 0.08em;
+            cursor: pointer;
+        }
+
+        .notes-close:hover,
+        .notes-toggle:hover {
+            border-color: #8fd5c9;
+            color: #8fd5c9;
+        }
+
+        .deck-progress {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 2500;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            pointer-events: none;
+        }
+
+        .deck-progress span {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: var(--accent);
+            transform: scaleX(0.1);
+            transform-origin: left;
+            transition: transform 0.4s var(--ease-out-expo);
+        }
+
+        /* ===========================================
+           PRINT OVERRIDES
+           =========================================== */
+        @media print {
+            @page {
+                size: 1920px 1080px;
+                margin: 0;
+            }
+
+            .notes,
+            .notes-toggle,
+            .notes-panel,
+            .deck-progress {
+                display: none !important;
+            }
+
+            .slide {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="deck-viewport">
+        <main class="deck-stage" id="deckStage">
+
+            <!-- ===========================================
+                 SLIDE 1 — TITLE
+                 =========================================== -->
+            <section class="slide cover active visible" data-title="Title" aria-label="Slide 1 of 10">
+                <div class="top-rule"></div>
+                <div class="slide-inner">
+                    <h1 class="reveal">InfraPilot</h1>
+                    <p class="cover-sub reveal" style="--delay: 0.12s">Provision and configure EC2 groups from one form</p>
+                    <div class="cover-tag reveal" style="--delay: 0.22s">Local Vite + Docker demo</div>
+                </div>
+
+                <!-- Thin network / server motif. Decorative only. -->
+                <div class="cover-motif" aria-hidden="true">
+                    <svg viewBox="0 0 560 820" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <g stroke="#10202b" stroke-opacity="0.22" stroke-width="1">
+                            <path d="M260 122 H390 V696 H260"/>
+                            <path d="M260 232 H350"/>
+                            <path d="M260 342 H350"/>
+                            <path d="M260 452 H350"/>
+                            <path d="M260 562 H350"/>
+                        </g>
+                        <g fill="#f3f1ea" stroke="#10202b" stroke-opacity="0.55" stroke-width="1.2">
+                            <rect x="110" y="90" width="150" height="64"/>
+                            <rect x="110" y="200" width="150" height="64"/>
+                            <rect x="110" y="310" width="150" height="64"/>
+                            <rect x="110" y="420" width="150" height="64"/>
+                            <rect x="110" y="530" width="150" height="64"/>
+                        </g>
+                        <g stroke="#10202b" stroke-opacity="0.35" stroke-width="1">
+                            <path d="M126 112 H196"/>
+                            <path d="M126 126 H176"/>
+                            <path d="M126 222 H196"/>
+                            <path d="M126 236 H176"/>
+                            <path d="M126 332 H196"/>
+                            <path d="M126 346 H176"/>
+                            <path d="M126 442 H196"/>
+                            <path d="M126 456 H176"/>
+                            <path d="M126 552 H196"/>
+                            <path d="M126 566 H176"/>
+                        </g>
+                        <g fill="#0f766e">
+                            <circle cx="244" cy="140" r="4"/>
+                            <circle cx="244" cy="250" r="4"/>
+                            <circle cx="244" cy="360" r="4"/>
+                            <circle cx="244" cy="470" r="4"/>
+                            <circle cx="244" cy="580" r="4"/>
+                        </g>
+                        <g stroke="#0f766e" stroke-width="1.6">
+                            <path class="draw" d="M260 122 H430 V696 H260"/>
+                        </g>
+                        <circle cx="430" cy="410" r="6" fill="#0f766e"/>
+                        <circle cx="430" cy="410" r="28" stroke="#0f766e" stroke-opacity="0.35" stroke-width="1.2"/>
+                        <circle cx="430" cy="410" r="52" stroke="#0f766e" stroke-opacity="0.18" stroke-width="1"/>
+                    </svg>
+                </div>
+
+                <footer class="slide-footer"><span>01 / 10</span></footer>
+                <aside class="notes">InfraPilot is a small local dashboard. You describe a group of servers once, and it creates them with Terraform and configures them with Ansible over SSH. Everything runs on your machine: the API in Docker, the dashboard with Vite.</aside>
+            </section>
+
+            <!-- ===========================================
+                 SLIDE 2 — PROBLEM
+                 =========================================== -->
+            <section class="slide" data-title="Problem" aria-label="Slide 2 of 10">
+                <div class="top-rule"></div>
+                <div class="slide-inner">
+                    <div class="problem-grid">
+                        <div>
+                            <h2 class="reveal">EC2 setup is repetitive</h2>
+                            <div class="problem-points">
+                                <div class="bullet reveal" style="--delay: 0.12s">Two tools, two failure modes: Terraform and Ansible</div>
+                                <div class="bullet reveal" style="--delay: 0.22s">Goal: one operator, one click, visible results</div>
+                            </div>
+                        </div>
+
+                        <div class="compare">
+                            <div class="compare-panel reveal" style="--delay: 0.14s">
+                                <div class="compare-label"><span>Today</span></div>
+                                <div class="compare-flow">
+                                    <div class="mini-node">Terraform</div>
+                                    <div class="mini-arrow dashed"></div>
+                                    <div class="mini-node">Ansible</div>
+                                    <div class="mini-arrow dashed"></div>
+                                    <div class="mini-node">Terminal</div>
+                                </div>
+                            </div>
+
+                            <div class="compare-panel reveal" style="--delay: 0.24s">
+                                <div class="compare-label"><span>InfraPilot</span></div>
+                                <div class="compare-flow">
+                                    <div class="mini-node accent">One form</div>
+                                    <div class="mini-arrow solid"></div>
+                                    <div class="mini-node accent">One log</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slide-footer"><span>02 / 10</span></footer>
+                <aside class="notes">Provisioning a server means writing Terraform, waiting, then configuring it with Ansible and watching a terminal. Doing that for a group repeats the work and hides where it failed. The project puts that loop behind one form and one log.</aside>
+            </section>
+
+            <!-- ===========================================
+                 SLIDE 3 — WHAT IT DOES
+                 =========================================== -->
+            <section class="slide" data-title="What it does" aria-label="Slide 3 of 10">
+                <div class="top-rule"></div>
+                <div class="slide-inner">
+                    <div class="feature-grid">
+                        <article class="feature-card reveal" style="--delay: 0.06s">
+                            <div class="feature-label">Provision</div>
+                            <div class="feature-visual">
+                                <div class="big-count">1–5</div>
+                                <div class="server-row" aria-hidden="true">
+                                    <div class="server"></div>
+                                    <div class="server"></div>
+                                    <div class="server"></div>
+                                    <div class="server"></div>
+                                    <div class="server"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <p class="feature-caption">Creates 1–5 identical instances</p>
+                                <p class="feature-caption feature-caption-sub">Provisions with Terraform</p>
+                            </div>
+                        </article>
+
+                        <article class="feature-card reveal" style="--delay: 0.14s">
+                            <div class="feature-label">Configure</div>
+                            <div class="feature-visual">
+                                <div class="stack-tags">
+                                    <div class="tag accent">Ansible</div>
+                                    <div class="ssh-rail">SSH</div>
+                                    <div class="tag">site.yml</div>
+                                </div>
+                            </div>
+                            <p class="feature-caption">Configures with Ansible over SSH</p>
+                        </article>
+
+                        <article class="feature-card reveal" style="--delay: 0.22s">
+                            <div class="feature-label">Observe</div>
+                            <div class="feature-visual">
+                                <div class="status-pill" style="align-self: flex-start">active</div>
+                                <div class="log-mock">
+                                    <div><span class="dim">$</span> terraform apply</div>
+                                    <div><span class="dim">›</span> wait for SSH</div>
+                                    <div><span class="dim">›</span> ansible-playbook</div>
+                                    <div class="ok">group: active</div>
+                                </div>
+                            </div>
+                            <p class="feature-caption">Shows group status and the full job log</p>
+                        </article>
+                    </div>
+                </div>
+                <footer class="slide-footer"><span>03 / 10</span></footer>
+                <aside class="notes">The unit is a “group”: one to five identical machines. Terraform creates the instances and security group. One Ansible playbook applies the selected profiles to all of them. The dashboard reports a single group-level result and keeps the combined output.</aside>
+            </section>
+
+            <!-- ===========================================
+                 SLIDE 4 — A RUN
+                 =========================================== -->
+            <section class="slide" data-title="A run" aria-label="Slide 4 of 10">
+                <div class="top-rule"></div>
+                <div class="slide-inner">
+                    <div class="run">
+                        <div class="flow">
+                            <div class="step reveal" style="--delay: 0.04s">
+                                <div class="step-num">01</div>
+                                <div class="step-text">Validate input</div>
+                            </div>
+                            <div class="step reveal" style="--delay: 0.10s">
+                                <div class="step-num">02</div>
+                                <div class="step-text mono">terraform init → apply -auto-approve</div>
+                            </div>
+                            <div class="step reveal" style="--delay: 0.16s">
+                                <div class="step-num">03</div>
+                                <div class="step-text">Read instance IDs and IPs</div>
+                            </div>
+                            <div class="step reveal" style="--delay: 0.22s">
+                                <div class="step-num">04</div>
+                                <div class="step-text">Wait for SSH</div>
+                            </div>
+                            <div class="step reveal" style="--delay: 0.28s">
+                                <div class="step-num">05</div>
+                                <div class="step-text">One playbook for the group</div>
+                            </div>
+                            <div class="step reveal" style="--delay: 0.34s">
+                                <div class="step-num">06</div>
+                                <div class="step-text">Log success or failure</div>
+                            </div>
+                        </div>
+                        <div class="terminal-glyph" aria-hidden="true"></div>
+                    </div>
+                </div>
+                <footer class="slide-footer"><span>04 / 10</span></footer>
+                <aside class="notes">Everything happens in one background job. Terraform runs first; its plan and apply output are captured in the job log. The app then reads the instance IDs and public IPs, waits for SSH, and runs Ansible once for the whole group. The job succeeds only if every host succeeds.</aside>
+            </section>
+
+            <!-- ===========================================
+                 SLIDE 5 — ARCHITECTURE
+                 =========================================== -->
+            <section class="slide" data-title="Architecture" aria-label="Slide 5 of 10">
+                <div class="top-rule"></div>
+                <div class="slide-inner">
+                    <div class="arch-grid">
+                        <div class="arch-list">
+                            <div class="lead-line reveal">React dashboard on Vite :3000</div>
+                            <div class="line reveal" style="--delay: 0.08s">FastAPI API on :8000</div>
+                            <div class="line reveal" style="--delay: 0.14s">SQLite on a Docker volume</div>
+                            <div class="line reveal" style="--delay: 0.20s">One background thread, one FIFO queue</div>
+                            <div class="line reveal" style="--delay: 0.26s">Terraform and Ansible as subprocesses</div>
+                        </div>
+
+                        <div class="arch-diagram" aria-hidden="true">
+                            <div class="arch-stack">
+                                <div class="arch-box reveal" style="--delay: 0.10s">
+                                    <span class="name">Browser</span>
+                                    <span class="meta">React · Vite :3000</span>
+                                </div>
+                                <div class="arch-arrow"></div>
+
+                                <div class="arch-container">
+                                    <div class="arch-box reveal" style="--delay: 0.16s">
+                                        <span class="name">FastAPI</span>
+                                        <span class="meta">:8000</span>
+                                    </div>
+                                    <div class="arch-arrow"></div>
+                                    <div class="arch-split">
+                                        <div class="arch-box reveal" style="--delay: 0.20s">
+                                            <span class="name">SQLite</span>
+                                            <span class="meta">Docker volume</span>
+                                        </div>
+                                        <div class="arch-box reveal" style="--delay: 0.24s">
+                                            <span class="name">JobRunner</span>
+                                            <span class="meta">1 thread · FIFO</span>
+                                        </div>
+                                    </div>
+                                    <div class="arch-arrow"></div>
+                                    <div class="arch-split">
+                                        <div class="arch-box reveal" style="--delay: 0.28s">
+                                            <span class="name">Terraform</span>
+                                            <span class="meta">subprocess</span>
+                                        </div>
+                                        <div class="arch-box reveal" style="--delay: 0.32s">
+                                            <span class="name">Ansible</span>
+                                            <span class="meta">subprocess</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slide-footer"><span>05 / 10</span></footer>
+                <aside class="notes">It is one FastAPI process, one daemon thread, and a React dashboard served by Vite. SQLite stores groups, instances, and jobs. Terraform and Ansible are subprocesses of the API container. There is no broker, no worker service, and no separate backend server.</aside>
+            </section>
+
+            <!-- ===========================================
+                 SLIDE 6 — BACKEND STRUCTURE
+                 =========================================== -->
+            <section class="slide" data-title="Backend structure" aria-label="Slide 6 of 10">
+                <div class="top-rule"></div>
+                <div class="slide-inner">
+                    <div class="arch-grid">
+                        <div class="arch-list">
+                            <div class="lead-line reveal">FastAPI process with routers for groups and jobs</div>
+                            <div class="line reveal" style="--delay: 0.10s">SQLAlchemy models for groups, instances and jobs in SQLite</div>
+                            <div class="line reveal" style="--delay: 0.18s">One daemon thread and a FIFO job queue</div>
+                        </div>
+
+                        <div class="arch-diagram" aria-hidden="true">
+                            <div class="arch-stack">
+                                <div class="arch-container">
+                                    <div class="arch-box reveal" style="--delay: 0.12s">
+                                        <span class="name">FastAPI routers</span>
+                                        <span class="meta">groups · jobs</span>
+                                    </div>
+                                    <div class="arch-arrow"></div>
+                                    <div class="arch-split">
+                                        <div class="arch-box reveal" style="--delay: 0.18s">
+                                            <span class="name">SQLite</span>
+                                            <span class="meta">groups · instances · jobs</span>
+                                        </div>
+                                        <div class="arch-box reveal" style="--delay: 0.22s">
+                                            <span class="name">FIFO queue</span>
+                                            <span class="meta">one daemon thread</span>
+                                        </div>
+                                    </div>
+                                    <div class="arch-arrow"></div>
+                                    <div class="arch-split">
+                                        <div class="arch-box reveal" style="--delay: 0.26s">
+                                            <span class="name">Terraform</span>
+                                            <span class="meta">subprocess</span>
+                                        </div>
+                                        <div class="arch-box reveal" style="--delay: 0.30s">
+                                            <span class="name">Ansible</span>
+                                            <span class="meta">subprocess</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slide-footer"><span>06 / 10</span></footer>
+                <aside class="notes">The backend is one FastAPI process. Routers accept group and job requests; a small health route sits beside them. SQLAlchemy stores groups, instances and jobs in SQLite. One daemon thread pulls jobs from a FIFO queue and runs Terraform and Ansible as subprocesses.</aside>
+            </section>
+
+            <!-- ===========================================
+                 SLIDE 7 — TERRAFORM STRUCTURE
+                 =========================================== -->
+            <section class="slide" data-title="Terraform structure" aria-label="Slide 7 of 10">
+                <div class="top-rule"></div>
+                <div class="slide-inner">
+                    <div class="tf-grid">
+                        <div>
+                            <h2 class="reveal">One shared configuration in <span class="code">/app/terraform</span></h2>
+                            <div class="tf-points bullet-stack">
+                                <div class="bullet reveal" style="--delay: 0.10s"><span>Local backend; per-group state on the Docker volume</span></div>
+                                <div class="bullet reveal" style="--delay: 0.18s"><span>Ubuntu 24.04 AMI (ap-southeast-2), security group, 1–5 EC2 instances</span></div>
+                            </div>
+                        </div>
+
+                        <div class="code-stack">
+                            <div class="code-card reveal" style="--delay: 0.14s">
+                                <div class="code-label">File tree</div>
+                                <pre class="file-tree">terraform/
+├── main.tf
+├── provider.tf
+├── variables.tf
+└── outputs.tf</pre>
+                            </div>
+                            <div class="code-card reveal" style="--delay: 0.22s">
+                                <div class="code-label">State file</div>
+                                <code>/data/tfstate/groups/<br>&lt;group_id&gt;/terraform.tfstate</code>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slide-footer"><span>07 / 10</span></footer>
+                <aside class="notes">All groups share one Terraform configuration in /app/terraform. main.tf defines the security group, the EC2 instances and the local backend; the provider requirement, variables and outputs live in their own files. The AMI is the Ubuntu 24.04 image for ap-southeast-2. Each group gets its own state file at /data/tfstate/groups/&lt;group_id&gt;/terraform.tfstate.</aside>
+            </section>
+
+            <!-- ===========================================
+                 SLIDE 8 — ANSIBLE
+                 =========================================== -->
+            <section class="slide" data-title="Ansible" aria-label="Slide 8 of 10">
+                <div class="top-rule"></div>
+                <div class="slide-inner">
+                    <div class="ansible-grid">
+                        <div class="ansible-left">
+                            <h2 class="reveal">One playbook, seven profiles</h2>
+                            <div class="profile-line reveal" style="--delay: 0.10s">nginx, java, docker, git, node, redis, postgresql</div>
+                        </div>
+
+                        <div class="hub" aria-hidden="true">
+                            <svg class="hub-svg" viewBox="0 0 760 650" xmlns="http://www.w3.org/2000/svg">
+                                <g stroke="#a7a295" stroke-width="1">
+                                    <line x1="380" y1="325" x2="380" y2="62"/>
+                                    <line x1="380" y1="325" x2="592" y2="168"/>
+                                    <line x1="380" y1="325" x2="652" y2="340"/>
+                                    <line x1="380" y1="325" x2="568" y2="520"/>
+                                    <line x1="380" y1="325" x2="380" y2="588"/>
+                                    <line x1="380" y1="325" x2="196" y2="520"/>
+                                    <line x1="380" y1="325" x2="108" y2="340"/>
+                                </g>
+                                <g fill="#0f766e">
+                                    <circle cx="380" cy="62" r="4"/>
+                                    <circle cx="592" cy="168" r="4"/>
+                                    <circle cx="652" cy="340" r="4"/>
+                                    <circle cx="568" cy="520" r="4"/>
+                                    <circle cx="380" cy="588" r="4"/>
+                                    <circle cx="196" cy="520" r="4"/>
+                                    <circle cx="108" cy="340" r="4"/>
+                                </g>
+                            </svg>
+
+                            <div class="hub-center">site.yml</div>
+                            <div class="chip" style="left: 380px; top: 62px;">nginx</div>
+                            <div class="chip" style="left: 592px; top: 168px;">java</div>
+                            <div class="chip" style="left: 652px; top: 340px;">docker</div>
+                            <div class="chip" style="left: 568px; top: 520px;">git</div>
+                            <div class="chip" style="left: 380px; top: 588px;">node</div>
+                            <div class="chip" style="left: 196px; top: 520px;">redis</div>
+                            <div class="chip" style="left: 108px; top: 340px;">postgresql</div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slide-footer"><span>08 / 10</span></footer>
+                <aside class="notes">The playbook applies only the profiles selected on the group. Java accepts version 17 or 21; the rest have no settings today. The dashboard shows a fixed profile list, and the server checks the settings before the job is queued. Ansible’s exit code is the only success signal.</aside>
+            </section>
+
+            <!-- ===========================================
+                 SLIDE 9 — RESULT / CONCLUSION
+                 =========================================== -->
+            <section class="slide" data-title="Result / Conclusion" aria-label="Slide 9 of 10">
+                <div class="top-rule"></div>
+                <div class="slide-inner">
+                    <div class="result-grid">
+                        <div class="result-left">
+                            <h2 class="reveal">Result / Conclusion</h2>
+                            <div class="result-points bullet-stack">
+                                <div class="bullet reveal" style="--delay: 0.10s">One form creates 1–5 EC2 instances</div>
+                                <div class="bullet reveal" style="--delay: 0.16s">Terraform provisions the group and security group</div>
+                                <div class="bullet reveal" style="--delay: 0.22s">Ansible installs the selected profiles over SSH</div>
+                                <div class="bullet reveal" style="--delay: 0.28s">The dashboard shows status, logs, re-run and destroy</div>
+                            </div>
+                        </div>
+
+                        <div class="arch-stack result-stack" aria-hidden="true">
+                            <div class="arch-box reveal" style="--delay: 0.12s">
+                                <span class="name">One form</span>
+                                <span class="meta">1–5 instances</span>
+                            </div>
+                            <div class="arch-arrow"></div>
+                            <div class="arch-box reveal" style="--delay: 0.18s">
+                                <span class="name">Terraform</span>
+                                <span class="meta">provision</span>
+                            </div>
+                            <div class="arch-arrow"></div>
+                            <div class="arch-box reveal" style="--delay: 0.24s">
+                                <span class="name">Ansible</span>
+                                <span class="meta">configure</span>
+                            </div>
+                            <div class="arch-arrow"></div>
+                            <div class="arch-box reveal" style="--delay: 0.30s">
+                                <span class="name">Active group</span>
+                                <span class="status-pill">active</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slide-footer"><span>09 / 10</span></footer>
+                <aside class="notes">The end result is a local workflow that goes from one form to a configured EC2 group. Terraform provisions the instances and security group, Ansible applies the selected profiles over SSH, and the dashboard keeps the group status, job log, re-run and destroy actions in one place.</aside>
+            </section>
+
+            <!-- ===========================================
+                 SLIDE 10 — THANK YOU
+                 =========================================== -->
+            <section class="slide thanks" data-title="Thank you" aria-label="Slide 10 of 10">
+                <div class="top-rule"></div>
+                <div class="slide-inner">
+                    <h1 class="reveal">Thank you</h1>
+                    <div class="thank-rule reveal" style="--delay: 0.08s"></div>
+                    <div class="thank-sub reveal" style="--delay: 0.16s">
+                        <div class="thank-name">Daanveer Singh</div>
+                        <div class="thank-meta">Section: K23O16<br>Submitted to: Dr. Harpreet Kaur</div>
+                    </div>
+                </div>
+                <footer class="slide-footer"><span>10 / 10</span></footer>
+                <aside class="notes">Thank you. I’m happy to take questions.</aside>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Presenter notes drawer. Everything here is outside the 16:9 stage. -->
+    <aside class="notes-panel" id="notesPanel" aria-label="Speaker notes">
+        <h2>Speaker notes</h2>
+        <div class="notes-content" id="notesContent"></div>
+        <button class="notes-close" id="notesClose" type="button">Close notes</button>
+    </aside>
+
+    <div class="notes-hotzone" id="notesHotzone" aria-hidden="true"></div>
+
+    <button class="notes-toggle" id="notesToggle" type="button" aria-controls="notesPanel" aria-expanded="false">
+        Notes <kbd>N</kbd>
+    </button>
+
+    <div class="deck-progress" aria-hidden="true"><span id="progressFill"></span></div>
+
+    <script>
+        /* ===========================================
+           SLIDE PRESENTATION CONTROLLER
+           Fixed 1920x1080 stage, scaled as a whole.
+           =========================================== */
+        class SlidePresentation {
+            constructor() {
+                this.slides = Array.from(document.querySelectorAll('.slide'));
+                this.stage = document.getElementById('deckStage');
+                this.currentSlide = 0;
+                this.isNotesOpen = false;
+                this.wheelLocked = false;
+
+                this.notesPanel = document.getElementById('notesPanel');
+                this.notesContent = document.getElementById('notesContent');
+                this.notesToggle = document.getElementById('notesToggle');
+                this.notesClose = document.getElementById('notesClose');
+                this.notesHotzone = document.getElementById('notesHotzone');
+                this.progressFill = document.getElementById('progressFill');
+
+                this.setupStageScale();
+                this.setupKeyboardNav();
+                this.setupTouchNav();
+                this.setupWheelNav();
+                this.setupNotes();
+
+                const hashIndex = this.readHash();
+                this.showSlide(hashIndex, false);
+                window.addEventListener('hashchange', () => this.showSlide(this.readHash(), false));
+            }
+
+            setupStageScale() {
+                const scale = () => {
+                    const factor = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+                    const x = (window.innerWidth - 1920 * factor) / 2;
+                    const y = (window.innerHeight - 1080 * factor) / 2;
+                    this.stage.style.transform = `translate(${x}px, ${y}px) scale(${factor})`;
+                };
+                scale();
+                window.addEventListener('resize', scale);
+                window.addEventListener('orientationchange', scale);
+            }
+
+            setupKeyboardNav() {
+                document.addEventListener('keydown', (event) => {
+                    if (event.defaultPrevented) return;
+                    const tag = event.target.tagName;
+                    if (tag === 'INPUT' || tag === 'TEXTAREA' || event.target.isContentEditable) return;
+
+                    switch (event.key) {
+                        case 'ArrowRight':
+                        case 'ArrowDown':
+                        case ' ':
+                        case 'PageDown':
+                            event.preventDefault();
+                            this.next();
+                            break;
+                        case 'ArrowLeft':
+                        case 'ArrowUp':
+                        case 'PageUp':
+                            event.preventDefault();
+                            this.prev();
+                            break;
+                        case 'Home':
+                            event.preventDefault();
+                            this.showSlide(0);
+                            break;
+                        case 'End':
+                            event.preventDefault();
+                            this.showSlide(this.slides.length - 1);
+                            break;
+                        case 'n':
+                        case 'N':
+                            event.preventDefault();
+                            this.toggleNotes();
+                            break;
+                        case 'f':
+                        case 'F':
+                            event.preventDefault();
+                            this.toggleFullscreen();
+                            break;
+                        case 'Escape':
+                            if (this.isNotesOpen) this.toggleNotes(false);
+                            break;
+                    }
+                });
+            }
+
+            setupTouchNav() {
+                let startX = 0;
+                let startY = 0;
+                let tracking = false;
+
+                window.addEventListener('touchstart', (event) => {
+                    if (event.touches.length !== 1) return;
+                    tracking = true;
+                    startX = event.touches[0].clientX;
+                    startY = event.touches[0].clientY;
+                }, { passive: true });
+
+                window.addEventListener('touchend', (event) => {
+                    if (!tracking || event.changedTouches.length !== 1) return;
+                    tracking = false;
+                    const dx = event.changedTouches[0].clientX - startX;
+                    const dy = event.changedTouches[0].clientY - startY;
+                    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+                        dx < 0 ? this.next() : this.prev();
+                    } else if (Math.abs(dy) > 60) {
+                        dy < 0 ? this.next() : this.prev();
+                    }
+                }, { passive: true });
+            }
+
+            setupWheelNav() {
+                window.addEventListener('wheel', (event) => {
+                    if (this.isNotesOpen) return;
+                    if (Math.abs(event.deltaY) < 24) return;
+                    if (this.wheelLocked) return;
+                    this.wheelLocked = true;
+                    window.setTimeout(() => { this.wheelLocked = false; }, 700);
+                    event.deltaY > 0 ? this.next() : this.prev();
+                }, { passive: true });
+            }
+
+            setupNotes() {
+                let hideTimer = null;
+                const showToggle = () => {
+                    window.clearTimeout(hideTimer);
+                    this.notesToggle.classList.add('show');
+                };
+                const hideToggle = () => {
+                    window.clearTimeout(hideTimer);
+                    hideTimer = window.setTimeout(() => {
+                        if (!this.isNotesOpen) this.notesToggle.classList.remove('show');
+                    }, 450);
+                };
+
+                this.notesHotzone.addEventListener('mouseenter', showToggle);
+                this.notesHotzone.addEventListener('mouseleave', hideToggle);
+                this.notesHotzone.addEventListener('click', () => this.toggleNotes());
+                this.notesToggle.addEventListener('mouseenter', showToggle);
+                this.notesToggle.addEventListener('mouseleave', hideToggle);
+                this.notesToggle.addEventListener('click', () => this.toggleNotes());
+                this.notesClose.addEventListener('click', () => this.toggleNotes(false));
+            }
+
+            toggleNotes(force) {
+                this.isNotesOpen = typeof force === 'boolean' ? force : !this.isNotesOpen;
+                document.body.classList.toggle('notes-open', this.isNotesOpen);
+                this.notesToggle.setAttribute('aria-expanded', String(this.isNotesOpen));
+                if (this.isNotesOpen) this.updateNotes();
+            }
+
+            toggleFullscreen() {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen?.();
+                } else {
+                    document.exitFullscreen?.();
+                }
+            }
+
+            readHash() {
+                const match = window.location.hash.match(/slide-(\d+)/);
+                if (!match) return 0;
+                return Math.max(0, Math.min(Number(match[1]) - 1, this.slides.length - 1));
+            }
+
+            next() {
+                this.showSlide(this.currentSlide + 1);
+            }
+
+            prev() {
+                this.showSlide(this.currentSlide - 1);
+            }
+
+            showSlide(index, updateHash = true) {
+                this.currentSlide = Math.max(0, Math.min(index, this.slides.length - 1));
+                this.slides.forEach((slide, i) => {
+                    const active = i === this.currentSlide;
+                    slide.classList.toggle('active', active);
+                    slide.classList.toggle('visible', active);
+                    slide.setAttribute('aria-hidden', String(!active));
+                });
+
+                this.progressFill.style.transform = `scaleX(${(this.currentSlide + 1) / this.slides.length})`;
+                this.updateNotes();
+
+                if (updateHash) {
+                    history.replaceState(null, '', `#slide-${this.currentSlide + 1}`);
+                }
+            }
+
+            updateNotes() {
+                const notes = this.slides[this.currentSlide].querySelector('.notes');
+                this.notesContent.textContent = notes ? notes.textContent.trim() : '';
+            }
+        }
+
+        new SlidePresentation();
+    </script>
+</body>
+</html>
